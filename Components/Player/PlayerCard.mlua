@@ -1,0 +1,719 @@
+@Component
+script PlayerCard extends AttackComponent
+
+	property table OwnCards = {}
+
+	property table CurCards = {}
+
+	property table HandCards = {}
+
+	property any AllCardData = nil
+
+	property table RandomCards = {}
+
+	@TargetUserSync
+	property boolean CanRefresh = true
+
+	property TextComponent RefreshButtonText = "4d8a4f20-9a2d-4d34-baab-08a2fa87ef8d"
+
+	property table AttackTarget = {}
+
+	@TargetUserSync
+	property number Damage = 0
+
+	@ExecSpace("Server")
+	method void GameStart()
+		log("게임 시작")
+		
+		self.AllCardData = _DataService:GetTable("CardDataSet")
+		
+		-- 랜덤한 카드 4개 선택 및 추가
+		local selectedCards = {}
+		while #selectedCards < 4 do
+		    local randomCard = self:GetRandomCardFromAll(0, "Spawn")
+		    local cardName = randomCard["Name"]
+		
+		    -- 중복 확인 후 추가
+		    local isDuplicate = false
+		    for _, card in ipairs(selectedCards) do
+		        if card["Name"] == cardName then
+		            isDuplicate = true
+		            break
+		        end
+		    end
+		
+		    if isDuplicate == false then
+		        table.insert(selectedCards, randomCard)
+		    end
+		end
+		
+		-- `OwnCards`에 랜덤 카드 추가
+		for _, card in ipairs(selectedCards) do
+		    table.insert(self.OwnCards, card)
+		end
+		
+		-- 게임 시작 시 기본 보유 카드 세팅
+		-- TODO
+		-- 나중엔 랜덤한 카드를 주는 것으로??
+		--[[
+		local cardQ = self:GetRandomCardFromAll()
+		table.insert(self.OwnCards, self:GetCardInfoFromName("초록버섯"))
+		table.insert(self.OwnCards, self:GetCardInfoFromName("파이어보어"))
+		table.insert(self.OwnCards, self:GetCardInfoFromName("아이언 호그"))
+		table.insert(self.OwnCards, self:GetCardInfoFromName("웡키 허수아비"))
+		--table.insert(self.OwnCards, self:GetCardInfoFromName("에너지 볼트"))
+		--table.insert(self.OwnCards, self:GetCardInfoFromName("매직 클로"))
+		--table.insert(self.OwnCards, self:GetCardInfoFromName("콜드 빔"))
+		--table.insert(self.OwnCards, self:GetCardInfoFromName("썬더 볼트"))
+		]]--
+		-- 보유 카드 업데이트 후 코스트 기준 오름차순으로 정렬
+		table.sort(self.OwnCards, function(a, b)
+		    return a.Cost < b.Cost -- 오름차순
+		end)
+		
+		local CardInfoTable = {}
+		
+		for i = 1, #self.OwnCards do
+			table.insert(CardInfoTable, self.OwnCards[i])
+		end
+		
+		self:SendOwnedCardChangeEvent(CardInfoTable)
+		
+		-- 셔플하여 덱 만들기
+		self:ShuffleCards()
+		
+		-- 핸드에 카드 4장 뽑기
+		self:GetCard("Q")
+		self:GetCard("W")
+		self:GetCard("E")
+		self:GetCard("R")
+	end
+
+	@ExecSpace("Server")
+	method void UseCard(string CardKey)
+		local Card
+		
+		Card = self.HandCards[CardKey]
+		
+		if Card == nil then
+			log(CardKey.." 카드가 존재하지 않습니다.")
+			return
+		end
+		
+		-- 카드 사용이 가능한지 체크 (마나)
+		if self.Entity.Player:CunsumeMp(Card.Cost) then
+			log(CardKey.." 카드 사용")
+		else
+			log(CardKey.." 카드 사용 Mp가 부족합니다.")
+			return
+		end
+		
+		-- 카드 종류에 따라 맞는 함수 사용
+		-- TODO
+		-- 이후 버프, 디버프 카드 추가
+		if Card["Type"] == "Skill" then
+			self:UseSkill(Card)
+		elseif Card["Type"] == "Spawn" then
+			self:SpawnMonster(Card)
+		end
+		
+		-- 카드 사용 효과 주기
+		-- TODO
+		-- 카드 사용에 쿨타임 주기??
+		-- 새로운 카드 뽑기
+		self:GetCard(CardKey)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void GetCard(string CardKey)
+		-- 남은 카드에서 1장 뽑기
+		local Card = self:GetRandomCardFromCur()
+		
+		-- 핸드에 저장
+		self.HandCards[CardKey] = Card
+		
+		-- UI 업데이트
+		self:CurCardChange(tostring(#self.CurCards), CardKey, Card)
+		
+		-- 남은 카드가 없다면 셔플
+		if #self.CurCards == 0 then
+			self:ShuffleCards()
+		end
+	end
+
+	@ExecSpace("Server")
+	method void GetRandomCard(integer cardKey, string cardType)
+		local CardInfo = self:GetRandomCardFromAll(cardKey, cardType)
+		self:SendGetRandomCardEvent(cardKey, CardInfo)
+	end
+
+	@ExecSpace("Client")
+	method void SendGetRandomCardEvent(integer cardKey, Card cardInfo)
+		-- 랜덤 카드 아이템 획득 시 UI 업데이트
+		local event = GetRandomCardEvent()
+		event.CardKey = cardKey
+		event.CardInfo = cardInfo
+		self.Entity:SendEvent(event)
+	end
+
+	@ExecSpace("ServerOnly")
+	method Card GetRandomCardFromCur()
+		-- 남은 카드 정보 중에서 랜덤하게 1개의 카드 정보를 return
+		-- TODO
+		-- 카드 밸류마다 다른 확률 적용해서 뽑기
+		-- 타입을 지정해서 뽑기?
+		
+		-- CurCards에서 1장 뽑기
+		-- CurCards는 랜덤 정렬 된 테이블이므로 그냥 뽑으면 됨
+		local CardInfo = table.remove(self.CurCards, 1)
+		
+		return CardInfo
+	end
+
+	@ExecSpace("ServerOnly")
+	method Card GetRandomCardFromAll(integer cardKey, string cardType)
+		-- 모든 카드 정보 중에서 랜덤하게 1개의 카드 정보를 return
+		local filteredCards = {["low"] = {}, ["mid"] = {}, ["high"] = {}} -- 카드 그룹: low, mid, high
+		local probabilities = {["low"] = 60, ["mid"] = 30, ["high"] = 10} -- 그룹별 확률
+		
+		if cardType ~= "" then
+			-- 카드 타입에 따라 필터링 및 그룹화
+			for i = 1, self.AllCardData:GetRowCount() do
+		    	local cardRow = self.AllCardData:GetRow(i)
+		    	if cardRow:GetItem("Type") == cardType then
+		        	local cost = tonumber(cardRow:GetItem("Cost"))
+		        	if cost <= 3 then
+		            	table.insert(filteredCards["low"], cardRow)
+		        	elseif cost <= 6 then
+		            	table.insert(filteredCards["mid"], cardRow)
+		        	else
+		            	table.insert(filteredCards["high"], cardRow)
+		        	end
+		    	end
+			end
+		end
+		
+		-- 필터링된 카드가 없을 경우 전체 카드에서 그룹화
+		if #filteredCards["low"] == 0 and #filteredCards["mid"] == 0 and #filteredCards["high"] == 0 then
+		    log("No cards found for type: "..cardType..". Using all cards as fallback.")
+		    for i = 1, self.AllCardData:GetRowCount() do
+		        local cardRow = self.AllCardData:GetRow(i)
+		        local cost = tonumber(cardRow:GetItem("Cost"))
+		        if cost <= 3 then
+		            table.insert(filteredCards["low"], cardRow)
+		        elseif cost <= 6 then
+		            table.insert(filteredCards["mid"], cardRow)
+		        else
+		            table.insert(filteredCards["high"], cardRow)
+		        end
+		    end
+		end
+		
+		-- 확률 기반 그룹 선택
+		local function pickGroup()
+		    local randomValue = math.random(1, 100) -- 1~100 랜덤 값
+		    local cumulativeProbability = 0
+		
+		    for group, probability in pairs(probabilities) do
+		        cumulativeProbability = cumulativeProbability + probability
+		        if randomValue <= cumulativeProbability then
+		            return group
+		        end
+		    end
+		    return "low" -- 기본 그룹
+		end
+		
+		-- 선택된 그룹에서 카드 선택
+		local selectedGroup = pickGroup()
+		local selectedCard
+		
+		if #filteredCards[selectedGroup] > 0 then
+		    local randomIndex = math.random(1, #filteredCards[selectedGroup])
+		    selectedCard = filteredCards[selectedGroup][randomIndex]
+		else
+		    -- 선택된 그룹에 카드가 없으면 다른 그룹에서 카드 선택
+		    for _, group in ipairs({"high", "mid", "low"}) do
+		        if #filteredCards[group] > 0 then
+		            local randomIndex = math.random(1, #filteredCards[group])
+		            selectedCard = filteredCards[group][randomIndex]
+		            break
+		        end
+		    end
+		end
+		
+		-- 선택된 카드의 정보를 가져오기
+		if not selectedCard then
+		    log("Failed to select a card")
+		    return nil
+		end
+		
+		local cardName = selectedCard:GetItem("Name")
+		local CardInfo = self:GetCardInfoFromName(cardName)
+		
+		if cardKey == 0 then
+		    return CardInfo
+		end
+		
+		-- 결과 저장
+		self.RandomCards[cardKey] = CardInfo
+		
+		return CardInfo
+	end
+
+	@ExecSpace("ServerOnly")
+	method void ShuffleCards()
+		log("보유 카드 모두 사용, 셔플 시작")
+		-- 남은 카드를 모두 사용하였을 때 보유한 카드를 다시 섞어준다.
+		for i, card in ipairs(self.OwnCards) do
+			self.CurCards[i] = card
+		end
+		math.randomseed(os.time())
+		-- 셔플
+		for i = #self.CurCards, 2, -1 do
+			local j = math.random(1, i)
+			self.CurCards[i], self.CurCards[j] = self.CurCards[j], self.CurCards[i]
+		end
+		
+		-- 셔플 결과 로그 찍기
+		log("셔플 결과")
+		for i = 1, #self.CurCards do
+			log(i.."번째 카드: "..self.CurCards[i].Name)
+		end
+		
+		self:CurCardChange(tostring(#self.CurCards), "", nil)
+	end
+
+	@ExecSpace("Server")
+	method void CurCardChange(string CardNum, string CardKey, Card CardInfo)
+		self:SendCurCardChangeEvent(CardNum, CardKey, CardInfo)
+	end
+
+	@ExecSpace("Client")
+	method void SendCurCardChangeEvent(string CardNum, string CardKey, Card CardInfo)
+		-- 카드 뽑기 & 카드 셔플 시 UI 업데이트
+		local event = CurCardChangeEvent()
+		event.CurCardNum = CardNum
+		event.CardKey = CardKey
+		event.CardInfo = CardInfo
+		self.Entity:SendEvent(event)
+	end
+
+	@ExecSpace("Server")
+	method void CardRefresh()
+		-- TODO
+		-- 새로고침 쿨타임 추가
+		-- 핸드 카드 4장 모두 Get
+		
+		if self.CanRefresh == false then
+			return
+		end
+		
+		self:GetCard("Q")
+		self:GetCard("W")
+		self:GetCard("E")
+		self:GetCard("R")
+		
+		self:UpdateCanRefresh(false)
+		self:StartRefreshCooldown(5)
+	end
+
+	@ExecSpace("ServerOnly")
+	method Card GetCardInfoFromName(string CardName)
+		-- CardName에 해당하는 Card return
+		
+		local CardData = self.AllCardData:FindRow("Name", CardName)
+		
+		local CardInfo
+		
+		if CardData:GetItem("Type") == "Skill" then
+			CardInfo = Card(CardData:GetItem("Type"),
+				CardData:GetItem("Name"),
+				CardData:GetItem("RUID"),
+				math.tointeger(CardData:GetItem("Cost")),
+				CardData:GetItem("Desc"),
+				0,
+				math.tointeger(CardData:GetItem("Damage")),
+				math.tointeger(CardData:GetItem("Value")))
+		elseif CardData:GetItem("Type") == "Spawn" then
+			CardInfo = Card(CardData:GetItem("Type"),
+				CardData:GetItem("Name"),
+				CardData:GetItem("RUID"),
+				math.tointeger(CardData:GetItem("Cost")),
+				CardData:GetItem("Desc"),
+				math.tointeger(CardData:GetItem("Hp")),
+				math.tointeger(CardData:GetItem("Damage")),
+				math.tointeger(CardData:GetItem("Value")))
+		end
+		
+		return CardInfo
+	end
+
+	@ExecSpace("Server")
+	method void OwnedCardChange(integer CardKey)
+		self:InsertOwnedCard(CardKey)
+		
+		local CardInfoTable = {}
+		
+		for i = 1, #self.OwnCards do
+			table.insert(CardInfoTable, self.OwnCards[i])
+		end
+		
+		self:SendOwnedCardChangeEvent(CardInfoTable)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void InsertOwnedCard(integer CardKey)
+		local CardInfo = self.RandomCards[CardKey]
+		
+		table.insert(self.OwnCards, CardInfo)
+		
+		-- 보유 카드 업데이트 후 코스트 기준 오름차순으로 정렬
+		table.sort(self.OwnCards, function(a, b)
+		    return a.Cost < b.Cost -- 오름차순
+		end)
+	end
+
+	@ExecSpace("Client")
+	method void SendOwnedCardChangeEvent(table CardInfoTable)
+		local event = OwnedCardChangeEvent()
+		event.CardInfoTable = CardInfoTable
+		self.Entity:SendEvent(event)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void UseSkill(Card CardInfo)
+		--------------------------------------------------------------------------------------------
+		local SkillDataSet = _DataService:GetTable("SkillDataSet")
+		local SkillData = SkillDataSet:FindRow("Name", CardInfo["Name"])
+		
+		local Type = SkillData:GetItem("Type")
+		local Cost = tonumber(SkillData:GetItem("Cost"))
+		local Damage = tonumber(SkillData:GetItem("Damage") + self.Entity.PlayerStat.AdditionalSkillDamage)
+		local StatusName = SkillData:GetItem("StatusName")
+		local StatusTime = tonumber(SkillData:GetItem("StatusTime"))
+		local CastingEffectRUID = SkillData:GetItem("CastingEffectRUID")
+		local ProjectileEffectRUID = SkillData:GetItem("ProjectileEffectRUID")
+		local HitEffectRUID = SkillData:GetItem("HitEffectRUID")
+		local CastingOffsetX = tonumber(SkillData:GetItem("CastingOffsetX"))
+		local CastingOffsetY = tonumber(SkillData:GetItem("CastingOffsetY"))
+		local ProjectileOffsetX = tonumber(SkillData:GetItem("ProjectileOffsetX"))
+		local ProjectileOffsetY = tonumber(SkillData:GetItem("ProjectileOffsetY"))
+		local MaxTarget = tonumber(SkillData:GetItem("MaxTarget"))
+		local HitCount = tonumber(SkillData:GetItem("HitCount"))
+		--------------------------------------------------------------------------------------------
+		local lookLeft = self.Entity.PlayerControllerComponent.LookDirectionX == -1
+		local projectileOffset = Vector3(ProjectileOffsetX, ProjectileOffsetY, 0)
+		if lookLeft then
+			projectileOffset.x = -projectileOffset.x
+		end
+		
+		-- 시전 이펙트 재생
+		local castingEffectPosition = Vector3(self.Entity.TransformComponent.Position.x + CastingOffsetX, self.Entity.TransformComponent.Position.y + CastingOffsetY, 0)
+		local options = { ["FlipX"] = not lookLeft }
+		_EffectService:PlayEffect(CastingEffectRUID, self.Entity, castingEffectPosition, 0, Vector3.one, false, options)	
+		wait(0.5)
+		
+		if Type == "Projectile" then
+			local projectileEntity = _SpawnService:SpawnByModelId("model://b8f89722-160d-4780-b996-e15807be21ca", "Projectile", self.Entity.TransformComponent.Position + projectileOffset, self.Entity.Parent)
+			local projectile = projectileEntity.Projectile
+			projectile.Entity.SpriteRendererComponent.SpriteRUID = ProjectileEffectRUID
+			projectile.ExplodeSpriteRUID = HitEffectRUID
+			projectile.ToLeft = lookLeft
+			projectile.Firer = self.Entity
+			projectile.Damage = Damage
+			projectile.MaxTarget = MaxTarget
+			projectile.HitCount = HitCount
+		
+			if StatusName ~= nil and StatusName ~= "" then
+				projectile.StatusName = StatusName
+			end
+		
+			if StatusTime ~= nil and StatusTime ~= "" then
+				projectile.StatusTime = StatusTime
+			end
+		
+			projectile:Fire()
+		-- 플레이어가 바라보는 범위 내
+		-- TODO
+		-- 범위 매직넘버 수정 필요
+		elseif Type == "RangeA" then
+			local playerTransform = self.Entity.TransformComponent
+			local skillPosition = playerTransform.Position
+		
+			local shape = BoxShape(Vector2.zero, Vector2.one, 0)
+			local Transform = self.Entity.TransformComponent
+			
+			local worldPosition = Transform.WorldPosition
+			local scaleX = Transform.Scale.x
+			local scaleY = Transform.Scale.y
+			local radian = math.rad(Transform.ZRotation)
+			local offsetX
+			if lookLeft then
+				offsetX = -2
+			else
+				offsetX = 2
+			end
+			shape.Size = Vector2(4, 0.8)
+			shape.Position = Vector2(worldPosition.x + offsetX, worldPosition.y)
+			shape.Angle = Transform.ZRotation
+			
+			local Simulator = _CollisionService:GetSimulator(self.Entity)
+			local overlaps = Simulator:OverlapBoxAll("HitBox", shape.Position, shape.Size, shape.Angle)
+			local targets = {}
+		
+			for _, entity in ipairs(overlaps) do
+				if entity.Entity == self.Entity then
+					continue
+				end
+				
+		    	if #targets >= MaxTarget then
+		        	break
+		    	end
+				
+		    	if entity.Entity.Monster.Type == "NormalMonster" or entity.Entity.Monster.Type == "BossMonster" then
+		        	table.insert(targets, entity.Entity)
+		    	end
+			end
+			
+			if targets[1] ~= nil and ProjectileEffectRUID ~= nil and ProjectileEffectRUID ~= "" then
+				_EffectService:PlayEffect(ProjectileEffectRUID, targets[1], targets[1].TransformComponent.Position, 0, Vector3.one, false, options)
+				wait(0.3)
+			end
+			
+			self.Damage = Damage
+			table.clear(self.AttackTarget)
+			
+			-- 공격 처리
+			for _, target in ipairs(targets) do
+				table.insert(self.AttackTarget, target)
+			end
+		
+			for i = 1, HitCount do
+				self:AttackFast(shape, self.Entity.Id)
+				wait(0.1)
+			end
+			
+			if StatusName ~= nil and StatusName ~= "" then
+				for _, target in ipairs(targets) do
+					if isvalid(target) == false then
+						continue
+					end
+					
+					target.StatusEffect:AddStatusEffect(StatusName, StatusTime)
+				end
+			end
+			
+			for _, target in ipairs(targets) do
+				_EffectService:PlayEffect(HitEffectRUID, target, target.TransformComponent.Position, 0, Vector3.one, false, options)
+			end
+		-- 플레이어 범위 내
+		elseif Type == "RangeB" then
+			local playerTransform = self.Entity.TransformComponent
+			local skillPosition = playerTransform.Position
+		
+			local shape = BoxShape(Vector2.zero, Vector2.one, 0)
+			local Transform = self.Entity.TransformComponent
+			
+			local worldPosition = Transform.WorldPosition
+			local scaleX = Transform.Scale.x
+			local scaleY = Transform.Scale.y
+			local radian = math.rad(Transform.ZRotation)
+			
+			shape.Size = Vector2(5, 0.8)
+			shape.Position = Vector2(worldPosition.x, worldPosition.y)
+			shape.Angle = Transform.ZRotation
+			
+			local Simulator = _CollisionService:GetSimulator(self.Entity)
+			local overlaps = Simulator:OverlapBoxAll("HitBox", shape.Position, shape.Size, shape.Angle)
+			local targets = {}
+		
+			for _, entity in ipairs(overlaps) do
+				if entity.Entity == self.Entity then
+					continue
+				end
+				
+		    	if #targets >= MaxTarget then
+		        	break
+		    	end
+				log(entity.Entity.Name)
+		    	if entity.Entity.Monster.Type == "NormalMonster" or entity.Entity.Monster.Type == "BossMonster" then
+		        	table.insert(targets, entity.Entity)
+		    	end
+			end
+			
+			if targets[1] ~= nil and ProjectileEffectRUID ~= nil and ProjectileEffectRUID ~= "" then
+				_EffectService:PlayEffect(ProjectileEffectRUID, targets[1], targets[1].TransformComponent.Position, 0, Vector3.one, false, options)
+				wait(0.3)
+			end
+			
+			self.Damage = Damage
+			table.clear(self.AttackTarget)
+			
+			-- 공격 처리
+			for _, target in ipairs(targets) do
+				table.insert(self.AttackTarget, target)
+			end
+		
+			for i = 1, HitCount do
+				self:AttackFast(shape, self.Entity.Id)
+				wait(0.1)
+			end
+			
+			if StatusName ~= nil and StatusName ~= "" then
+				for _, target in ipairs(targets) do
+					target.StatusEffect:AddStatusEffect(StatusName, StatusTime)
+				end
+			end
+			
+			for _, target in ipairs(targets) do
+				_EffectService:PlayEffect(HitEffectRUID, target, target.TransformComponent.Position, 0, Vector3.one, false, options)
+			end
+		end
+		-------------------------------------------------------------------------------------------
+		-- 패시브 처리
+		self.Entity.PlayerData:ApplyUseSkillPassiveSkill()
+	end
+
+	@ExecSpace("Server")
+	method void SpawnMonster(Card CardInfo)
+		--------------------------------------------------------------------------------------------
+		local MonsterDataSet = _DataService:GetTable("Monster")
+		local MonsterData = MonsterDataSet:FindRow("Name", CardInfo["Name"])
+		--------------------------------------------------------------------------------------------
+		local spawnPosition = Vector3(self.Entity.TransformComponent.Position.x, self.Entity.TransformComponent.Position.y + 0.5, 0)
+		local spawnMonster = _SpawnService:SpawnByModelId(MonsterData:GetItem("ModelID"), CardInfo["Name"], spawnPosition, self.Entity.Parent:GetChildByName("Monsters"))
+		spawnMonster.Monster:Init(CardInfo["Name"], "")
+	end
+
+	@ExecSpace("Client")
+	method void StartRefreshCooldown(number cooldownTime)
+		local elapsed = 0
+		local timerID
+		
+		timerID = _TimerService:SetTimerRepeat(function()
+			elapsed = elapsed + 0.1
+			local remainingTime = math.max(cooldownTime - elapsed, 0)
+		
+			-- 소수점 첫 번째 자리까지 텍스트 업데이트
+			if self.RefreshButtonText then
+				self.RefreshButtonText.Text = string.format("%.1f", remainingTime)
+			end
+		
+			-- 쿨타임 종료 시 처리
+			if elapsed >= cooldownTime then
+				_TimerService:ClearTimer(timerID)
+				self:UpdateCanRefresh(true)
+				if self.RefreshButtonText then
+					self.RefreshButtonText.Text = "새로고침"
+				end
+		    end
+		end, 0.1) -- 100ms 간격으로 업데이트
+	end
+
+	@ExecSpace("Server")
+	method void UpdateCanRefresh(boolean canRefresh)
+		self.CanRefresh = canRefresh
+	end
+
+	@ExecSpace("Client")
+	method void CardPopupUIEnable(boolean enable)
+		local CardUI = _EntityService:GetEntityByPath("/ui/PopupGroup/CardPopup")
+		
+		CardUI:SetEnable(enable)
+	end
+
+	method boolean IsAttackTarget(Entity defender, string attackInfo)
+		-- defender가 FindTarget()에서 찾은 AttackTarget에 포함 된다면 공격
+		for _, value in pairs(self.AttackTarget) do
+			if value == defender then
+				return __base:IsAttackTarget(defender, attackInfo)
+			end
+		end
+		
+		return false
+	end
+
+	method integer CalcDamage(Entity attacker, Entity defender, string attackInfo)
+		local bossRate = self.Entity.PlayerStat.AdditionalBossMonsterDamageRate
+		local normalRate = self.Entity.PlayerStat.AdditionalNormalMonsterDamageRate
+		local rate = self.Entity.PlayerStat.AdditionalDamageRate
+		
+		if defender.Monster.Type == "BossMonster" then
+			return math.floor(self.Damage * (1 + (bossRate + rate) / 100) + 0.5)
+		elseif defender.Monster.Type == "NormalMonster" then
+			return math.floor(self.Damage * (1 + (normalRate + rate) / 100) + 0.5)
+		end
+		
+		--return self.Damage
+		--return __base:CalcDamage(attacker,defender,attackInfo)
+	end
+
+	@ExecSpace("Server")
+	method void GetCardFromShop(string cardName)
+		self:InsertOwnedCardFromShop(cardName)
+		
+		local CardInfoTable = {}
+		
+		for i = 1, #self.OwnCards do
+			table.insert(CardInfoTable, self.OwnCards[i])
+		end
+		
+		self:SendOwnedCardChangeEvent(CardInfoTable)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void InsertOwnedCardFromShop(string cardName)
+		local CardInfo = self:GetCardInfoFromName(cardName)
+		
+		table.insert(self.OwnCards, CardInfo)
+		
+		-- 보유 카드 업데이트 후 코스트 기준 오름차순으로 정렬
+		table.sort(self.OwnCards, function(a, b)
+		    return a.Cost < b.Cost -- 오름차순
+		end)
+	end
+
+	@EventSender("Service", "InputService")
+	handler HandleKeyDownEvent(KeyDownEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: InputService
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local key = event.key
+		---------------------------------------------------------
+		local UI_Card = _EntityService:GetEntityByPath("/ui/PopupGroup/CardPopup")
+		
+		-- Card UI가 꺼져있는 곳에서는 return
+		if UI_Card.Enable == false then
+			return
+		end
+		
+		-- 플레이어가 죽었다면 return
+		if _UserService.LocalPlayer.Player:IsDead() then
+			return
+		end
+		
+		-- 자원이 모자를 때는 카드 사용 불가
+		if key == KeyboardKey.Q then
+			self:UseCard("Q")
+		elseif key == KeyboardKey.W then
+			self:UseCard("W")
+		elseif key == KeyboardKey.E then
+			self:UseCard("E")
+		elseif key == KeyboardKey.R then
+			self:UseCard("R")
+		elseif key == KeyboardKey.D then
+			self:CardRefresh()
+		elseif key == KeyboardKey.Tab then
+			local CardInfoUI = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup")
+			CardInfoUI:SetEnable(not CardInfoUI.Enable)
+			
+			if CardInfoUI.Enable == true then
+				CardInfoUI.UI_CardInfoPopup:Init()
+			end
+		end
+	end
+
+end

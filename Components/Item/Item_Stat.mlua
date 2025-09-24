@@ -1,0 +1,42 @@
+@Component
+script Item_Stat extends NPCInteractionComponent
+
+	@ExecSpace("Server")
+	method void Destroy()
+		self.Entity:Destroy()
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: InteractionComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		if self.TargetUI ~= nil and self.TargetUI.Enable == false then
+			self.TargetUI:SetEnable(true)
+		
+			if self.InteractionSoundRUID ~= "" then
+				_SoundService:PlaySound(self.InteractionSoundRUID, 1)
+			end
+		
+			-- 스탯 선택 아이템 획득
+			-- 캐릭터 멈춤
+			-- 스탯 선택 UI 세팅
+			-- 스탯 선택 아이템 파괴
+			if self.TargetUI.Path == "/ui/PopupGroup/StatSelectPopup" then
+				InteractionEntity.MovementComponent.Enable = false
+				self.TargetUI.UI_StatSelectPopup:RefreshUI()
+				self:Destroy()
+			end
+		end
+	end
+
+end

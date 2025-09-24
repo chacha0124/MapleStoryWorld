@@ -1,0 +1,12 @@
+@Struct
+script Stat
+
+	property string Name = ""
+
+	property string RUID = ""
+
+	property string Desc = ""
+
+	property string Grade = ""
+
+end

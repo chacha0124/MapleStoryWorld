@@ -1,0 +1,95 @@
+@Component
+script JrBoogie extends Monster
+
+	@ExecSpace("ServerOnly")
+	method void Dead()
+		self.IsDead = true
+		
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		local itemDataSet = _DataService:GetTable("Item")
+		-----------------------------------------------------------------------------
+		-- 상태 전환
+		local stateComponent = self.Entity.StateComponent
+		if stateComponent then
+			stateComponent:ChangeState("DEAD")
+			log("monster change state to DEAD")
+		end
+		-----------------------------------------------------------------------------
+		-- 50% 확률로 주변 적 암흑
+		local rand = _UtilLogic:RandomIntegerRange(1, 100)
+		
+		if rand < 50 then
+			local simulator = _CollisionService:GetSimulator(self.Entity)
+			local transform = self.Entity.TransformComponent
+		         
+			local overlaps = simulator:OverlapCircleAll("HitBox", transform.WorldPosition:ToVector2(), 2)
+		 
+			for i = 1, #overlaps do
+				local trigger = overlaps[i]
+		 
+				if trigger.Entity == self.Entity then
+					continue
+				end
+				
+				if trigger.Entity.TagComponent.Tags:Contains("Player") or trigger.Entity.TagComponent.Tags:Contains("PlayerMonster") or trigger.Entity.TagComponent.Tags:Contains("Tower") then
+					continue
+				end
+		
+				if trigger.EnableInHierarchy == false then
+					continue
+				end
+			
+				self:Darkness(trigger.Entity)
+			end
+		end
+		-----------------------------------------------------------------------------
+		-- 처치 적 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:KillEnemyCheck()
+		end
+		-----------------------------------------------------------------------------
+		-- 메소 드랍
+		--[[
+		local itemDataSet = _DataService:GetTable("Item")
+		local dropMesoRange = _UtilLogic:Split(monsterData:GetItem("DropMeso"), ",")
+		local dropMeso = _UtilLogic:RandomIntegerRange(tonumber(dropMesoRange[1]), tonumber(dropMesoRange[2]))
+		
+		-- TOOD
+		-- 앞으로의 메소량에 따라 적절히 분배
+		-- 프로토 타입에는 메소 없음
+		local modelID
+		if dropMeso < 10 then
+			modelID = itemDataSet:FindRow("Name", "동메소"):GetItem("ModelID")
+		elseif dropMeso < 20 then
+			modelID = itemDataSet:FindRow("Name", "은메소"):GetItem("ModelID")
+		elseif dropMeso < 30 then
+			modelID = itemDataSet:FindRow("Name", "금메소"):GetItem("ModelID")
+		elseif dropMeso < 50 then
+			modelID = itemDataSet:FindRow("Name", "메소다발"):GetItem("ModelID")
+		elseif dropMeso < 100 then
+			modelID = itemDataSet:FindRow("Name", "메소주머니"):GetItem("ModelID")
+		end
+		
+		_SpawnService:SpawnByModelId(modelID, "Meso", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Itmes"))
+		]]--
+		-----------------------------------------------------------------------------
+		-- 몬스터 파괴
+		local delayHide = function()
+			self.Entity:SetVisible(false)
+			self.Entity:SetEnable(false)
+			
+			if self.RespawnOn == false then
+				self.Entity:Destroy()
+			end
+		end
+		
+		_TimerService:SetTimerOnce(delayHide, self.DestroyDelay)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void Darkness(Entity targetEntity)
+		targetEntity.StatusEffect:AddStatusEffect("Darkness", 3)
+	end
+
+end

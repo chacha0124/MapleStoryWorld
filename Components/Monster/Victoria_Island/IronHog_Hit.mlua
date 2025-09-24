@@ -1,0 +1,12 @@
+@Component
+script IronHog_Hit extends MonsterHit
+
+	method void OnHit(Entity attacker, integer damage, boolean isCritical, string attackInfo, int32 hitCount)
+		-- TODO
+		-- 아이언 호그의 30% 데미지 흡수를 매직넘버 0.7로 쓰고 있음
+		-- 카드 강화가 생긴다면 고쳐야 함
+		damage = math.floor(damage * 0.7)
+		__base:OnHit(attacker,damage,isCritical,attackInfo,hitCount)
+	end
+
+end

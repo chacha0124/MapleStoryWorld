@@ -1,0 +1,49 @@
+@Component
+script GuideKeyComponent extends InteractionComponent
+
+	property string GuideText = "채광하기"
+
+	@HideFromInspector
+	property Entity GuideEntity = nil
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		local guideEntity = self.Entity:GetChildByName("Guide_Key")
+		guideEntity:GetChildByName("UIText").TextComponent.Text = _LocalizationService:GetText(self.GuideText)
+		
+		self.GuideEntity = guideEntity
+		self.GuideEntity.Enable = false
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEnterEvent(InteractionEnterEvent event)
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity == _UserService.LocalPlayer then
+			self.GuideEntity.Enable = true
+		end
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionLeaveEvent(InteractionLeaveEvent event)
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity == _UserService.LocalPlayer then
+			self.GuideEntity.Enable = false
+		end
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent(InteractionEvent event)
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		self.GuideEntity.Enable = false
+	end
+
+end

@@ -1,0 +1,6 @@
+@Event
+script OwnedCardChangeEvent extends EventType
+
+	property table CardInfoTable = {}
+
+end

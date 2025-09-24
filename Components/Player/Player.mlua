@@ -1,0 +1,251 @@
+@Component
+script Player extends PlayerComponent
+
+	@TargetUserSync
+	property boolean IsStart = false
+
+	@TargetUserSync
+	property integer Mp = 0
+
+	@TargetUserSync
+	property integer MaxMp = 10
+
+	@TargetUserSync
+	property number MpRegenTime = 2
+
+	@TargetUserSync
+	property number MpRegenTimer = 0
+
+	property SpriteGUIRendererComponent MpBackImage = "bf026cc5-7571-4bb6-b004-c87f76590025"
+
+	property TextComponent MpText = "cca1a746-4f28-4b8f-8d48-01d9927d4280"
+
+	property MovementComponent PlayerMovement = nil
+
+	@TargetUserSync
+	property boolean CanMpRegen = false
+
+	@TargetUserSync
+	property boolean CanResurrection = false
+
+	@TargetUserSync
+	property integer ResurrectionHp = 0
+
+	@TargetUserSync
+	property boolean IsFury = false
+
+	@TargetUserSync
+	property boolean IsConfidence = false
+
+	@TargetUserSync
+	property number FuryDamageRate = 0
+
+	@TargetUserSync
+	property number ConfidenceDamageRate = 0
+
+	@TargetUserSync
+	property boolean OnFury = false
+
+	@TargetUserSync
+	property boolean OnConfidence = false
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		local playerController = self.Entity.PlayerControllerComponent
+		
+		playerController:RemoveActionKey(KeyboardKey.LeftControl)
+		playerController:RemoveActionKey(KeyboardKey.W)
+		playerController:RemoveActionKey(KeyboardKey.A)
+		playerController:RemoveActionKey(KeyboardKey.S)
+		playerController:RemoveActionKey(KeyboardKey.D)
+		playerController:RemoveActionKey(KeyboardKey.Space)
+		playerController:RemoveActionKey(KeyboardKey.LeftAlt)
+		playerController:RemoveActionKey(KeyboardKey.C)
+		
+		self:MpTextUpdate("0")
+	end
+
+	@ExecSpace("ServerOnly")
+	method void OnUpdate(number delta)
+		-- TODO
+		-- 게임 시작 시에만 Mp 업데이트를 해야 함
+		-- 로비에서는 ㄴㄴ
+		if self.CanMpRegen == false then
+			return
+		end
+		
+		-- 최대 MP 도달 시 return
+		if self.Mp >= self.MaxMp then
+			return
+		end
+		
+		self.MpRegenTimer += delta
+		
+		if self.MpRegenTimer >= self.MpRegenTime then
+			self.MpRegenTimer = 0
+			self.Mp += 1
+		
+			self:MpTextUpdate(tostring(self.Mp))
+		end
+		
+		self:MpUIUpdate()
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnMapEnter(Entity enteredMap)
+		log("현재 맵 : "..enteredMap.Name)
+		local PlayerUI = _EntityService:GetEntityByPath("/ui/HUDGroup/PlayerHp")
+		local TowerUI = _EntityService:GetEntityByPath("/ui/HUDGroup/TowerHp")
+		
+		-- 로비에선 카드 UI 끄기
+		if enteredMap.Name == "로비" then
+			self.Entity.PlayerCard:CardPopupUIEnable(false)
+			PlayerUI:SetEnable(false)
+			TowerUI:SetEnable(false)
+			self:GameStart(false)
+			self:MpRegen(false)
+			-- TODO
+			-- 이 때 게임 데이터 리셋?
+			-- 아니면 마지막 보스 클리어 후 리셋?
+		-- 시작맵에 들어왔다면 게임 시작 세팅
+		elseif enteredMap.Name == "시작맵" then
+			log("시작맵 입장")
+			self.Entity.PlayerCard:CardPopupUIEnable(false)
+			PlayerUI:SetEnable(false)
+			TowerUI:SetEnable(false)
+			self:MpRegen(false)
+			self:GameStart(true)
+			self.Entity.GameSetting:GameStart()
+		-- 전투 맵에서는 켜기
+		else
+			--self.Entity.GameSetting:StageEnter(enteredMap.Name)
+			self:MpRegen(true)
+			self.Entity.PlayerCard:CardPopupUIEnable(true)
+			PlayerUI:SetEnable(true)
+			TowerUI:SetEnable(true)
+			TowerUI.UI_TowerHp:Init(enteredMap.Name)
+			self.Entity.PlayerData:ApplyPlayerHpChange()
+		end
+	end
+
+	@ExecSpace("Client")
+	method void MpUIUpdate()
+		self.MpBackImage.FillAmount = self.MpRegenTimer / self.MpRegenTime
+	end
+
+	@ExecSpace("Client")
+	method void MpTextUpdate(string Mp)
+		self.MpText.Text = Mp.." / "..tostring(self.MaxMp)
+	end
+
+	@ExecSpace("ServerOnly")
+	method boolean CunsumeMp(integer amount)
+		if self.Mp >= amount then
+			self.Mp -= amount
+			self:MpTextUpdate(tostring(self.Mp))
+			return true
+		else
+			return false
+		end
+	end
+
+	method void Respawn()
+		-- 리스폰 하지 않음
+		-- 죽으면 게임 오버 띄우고 로비로 이동
+		-- __base:Respawn()
+		
+		if self.CanResurrection then
+			self.CanResurrection = false
+			__base:Respawn()
+			self.Hp = self.ResurrectionHp
+			log(self.ResurrectionHp)
+			return
+		end
+		
+		self.Entity.GameSetting:ShowGameResult(false)
+	end
+
+	@ExecSpace("Server")
+	method void GameStart(boolean isStart)
+		self.IsStart = isStart
+	end
+
+	@ExecSpace("Server")
+	method void MpRegen(boolean canMpRegen)
+		self.CanMpRegen = canMpRegen
+	end
+
+	@ExecSpace("Server")
+	method void RecoverMp(integer amount)
+		self.Mp += amount
+		
+		if self.Mp > self.MaxMp then
+			self.Mp = self.MaxMp
+		end
+		
+		self:MpTextUpdate(tostring(self.Mp))
+	end
+
+	@ExecSpace("Client")
+	method void ApplyMapSettings()
+		local TowerUI = _EntityService:GetEntityByPath("/ui/HUDGroup/TowerHp")
+		
+		self.Entity.GameSetting:AllMonsterDestroy()
+		self.Entity.GameSetting:AllItemsDestroy()
+		self:MpRegen(true)
+		self.Entity.PlayerCard:CardPopupUIEnable(true)
+		TowerUI:SetEnable(true)
+		TowerUI.UI_TowerHp:Init(self.Entity.Parent.Name)
+		self:TowerRecoverHp()
+	end
+
+	@ExecSpace("Server")
+	method void TowerRecoverHp()
+		local tower = _EntityService:GetEntityByPath("/maps/"..self.Entity.Parent.Name.."/Tower")
+		tower.Tower.Hp = tower.Tower.MaxHp
+	end
+
+	@ExecSpace("Server")
+	method void ApplyDamage(number damage, boolean isCritical, string attackInfo)
+		-- 데미지 체크
+		self.Entity.PlayerHit:GetDamageCheck(damage)
+		------------------------------------------------------
+		local originalHp = self.Hp
+		self.Hp = self.Hp - damage
+		_DamageSkinService:Play(self.Entity, _EntityService:GetEntity(attackInfo).DamageSkinSettingComponent.DamageSkinId.DataId, 0.05, {damage}, DamageSkinTweenType.Default, {isCritical})
+		self.Entity.PlayerData:ApplyPlayerHpChange()
+		
+		if self.Hp <= 0 then
+			self:ProcessDead()
+		end
+	end
+
+	@ExecSpace("Client")
+	method void BossInfoSetting()
+		local hud = _EntityService:GetEntityByPath("/ui/HUDGroup")
+		
+		hud.UI_HUD:UpdateCurBossInfo()
+	end
+
+	@ExecSpace("Server")
+	method void GetMaxHp(integer amount)
+		self.MaxHp += amount
+		self.Hp += amount
+	end
+
+	@ExecSpace("Server")
+	method void RecoverHp(integer amount)
+		self.Hp += amount
+		self.Entity.PlayerData:ApplyPlayerHpChange()
+		if self.Hp > self.MaxHp then
+			self.Hp = self.MaxHp
+		end
+	end
+
+	@ExecSpace("Server")
+	method void GetMpRegenRate(integer amount)
+		local regenMultiplier = (100 + amount) / 100  -- 리젠 속도 증가율
+		self.MpRegenTime /= regenMultiplier  -- 리젠 속도 반영
+	end
+
+end

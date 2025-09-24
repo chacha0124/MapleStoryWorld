@@ -1,0 +1,8 @@
+@Event
+script SelectRandomStatEvent extends EventType
+
+	property string StatType = ""
+
+	property number StatValue = 0
+
+end

@@ -1,0 +1,52 @@
+@Component
+script UI_GameResultPopup extends Component
+
+	@ExecSpace("Client")
+	method void RefreshUI(number timer, string winner, string killEnemy, string giveDamage, string getDamage, integer rewardMaple)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- 게임 결과 세팅
+		local timerText = self.Entity:GetChildByName("TimerText", true).TextComponent
+		local winnerText = self.Entity:GetChildByName("WinnerText", true).TextComponent
+		local killEnemyText = self.Entity:GetChildByName("KillEnemyText", true).TextComponent
+		local giveDamageText = self.Entity:GetChildByName("GiveDamageText", true).TextComponent
+		local getDamageText = self.Entity:GetChildByName("GetDamageText", true).TextComponent
+		local mapleText = self.Entity:GetChildByName("MapleText", true).TextComponent
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		local curTime = _UtilLogic.ElapsedSeconds
+		local elapsed = curTime - timer
+		
+		local m = math.floor(elapsed / 60)
+		local s = math.floor(elapsed % 60)
+		
+		local formattedM = string.format("%02d", m)
+		local formattedS = string.format("%02d", s)
+		
+		-- 결과 출력
+		timerText.Text = _LocalizationService:GetText("도전 시간").." : " .. formattedM .. " : " .. formattedS
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		winnerText.Text = _LocalizationService:GetText("승자").." : ".._LocalizationService:GetText(winner)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		killEnemyText.Text = _LocalizationService:GetText("처치한 적").." : "..string.format("%d", killEnemy)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		giveDamageText.Text = _LocalizationService:GetText("가한 피해량").." : "..string.format("%d", giveDamage)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		getDamageText.Text = _LocalizationService:GetText("받은 피해량").." : "..string.format("%d", getDamage)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		mapleText.Text = tostring(rewardMaple)
+	end
+
+	@EventSender("Entity", "84da9bef-e8cc-4c83-9b16-4673d319bf76")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		-- 게임 결과 확인 시 로비로 이동
+		_UserService.LocalPlayer.GameSetting:GoRoby()
+		self.Entity:SetEnable(false)
+	end
+
+end

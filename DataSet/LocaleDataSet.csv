@@ -1,0 +1,133 @@
+﻿Key,Source,Note,en,ko
+대화하기,대화하기,대화하기,Talk,대화하기
+마을 입장,마을 입장,마을 입장,Enter Village,마을 입장
+초록버섯,초록버섯,초록버섯,Green Mushroom,초록버섯
+파이어보어,파이어보어,파이어보어,Fire Boar,파이어보어
+스켈레톤 사병,스켈레톤 사병,스켈레톤 사병,Skeleton Soldier,스켈레톤 사병
+와일드카고,와일드카고,와일드카고,Wild Kargo,와일드카고
+주니어 네키,주니어 네키,주니어 네키,Jr. Necki,주니어 네키
+아이언 호그,아이언 호그,아이언 호그,Iron Hog,아이언 호그
+스톤골렘,스톤골렘,스톤골렘,Stone Golem,스톤골렘
+웡키 허수아비,웡키 허수아비,웡키 허수아비,Wonky Puppet,웡키 허수아비
+페어리,페어리,페어리,Fairy,페어리
+주니어 부기,주니어 부기,주니어 부기,Jr. Boogie,주니어 부기
+에너지 볼트,에너지 볼트,에너지 볼트,Energy Bolt,에너지 볼트
+매직 클로,매직 클로,매직 클로,Magic Claw,매직 클로
+파이어 애로우,파이어 애로우,파이어 애로우,Fire Arrow,파이어 애로우
+포이즌 브레스,포이즌 브레스,포이즌 브레스,Poison Breath,포이즌 브레스
+콜드 빔,콜드 빔,콜드 빔,Cold Beam,콜드 빔
+썬더 볼트,썬더 볼트,썬더 볼트,Thunder Bolt,썬더 볼트
+주니어 네키 설명,주니어 네키 설명,주니어 네키 설명,Evade attacks with a {0}% chance,{0}%로 공격 회피
+아이언 호그 설명,아이언 호그 설명,아이언 호그 설명,Absorb {0}% of incoming damage,받은 피해 {0}% 흡수
+스톤골렘 설명,스톤골렘 설명,스톤골렘 설명,Reflect {0}% of incoming damage,받은 피해 {0}% 반사
+웡키 허수아비 설명,웡키 허수아비 설명,웡키 허수아비 설명,Unable to move,이동 불가
+페어리 설명,페어리 설명,페어리 설명,Recover {0} Mp upon death,사망 시 Mp {0} 회복
+주니어 부기 설명,주니어 부기 설명,주니어 부기 설명,{0}% chance to inflict Darkness on nearby enemies for 3 seconds upon death,사망 시 {0}%로 주위 적 3초간 암흑
+에너지 볼트 설명,에너지 볼트 설명,에너지 볼트 설명,Projectile: Hits 1 enemy once,투사체 1마리 1회 공격
+매직 클로 설명,매직 클로 설명,매직 클로 설명,Area: Hits 1 enemy twice,범위내 1마리 2회 공격
+파이어 애로우 설명,파이어 애로우 설명,파이어 애로우 설명,Projectile: Hits 1 enemy once\nInflicts Burn for 3 seconds,투사체 1마리 1회 공격\n3초 화상 효과
+포이즌 브레스 설명,포이즌 브레스 설명,포이즌 브레스 설명,Projectile: Hits 1 enemy once\nInflicts Poison for 10 seconds,투사체 1마리 1회 공격\n10초 중독 효과
+콜드 빔 설명,콜드 빔 설명,콜드 빔 설명,Area: Hits 1 enemy once\nInflicts Freeze for 3 seconds,범위내 1마리 1회 공격\n3초 빙결 효과
+썬더 볼트 설명,썬더 볼트 설명,썬더 볼트 설명,Area: Hits 3 enemies once,범위내 3마리 1회 공격
+전사의 물약,전사의 물약,전사의 물약,Warrior Potion,전사의 물약
+체력향상의 물약,체력향상의 물약,체력향상의 물약,Health Boost Potion,체력향상의 물약
+속도향상의 물약,속도향상의 물약,속도향상의 물약,Speed Potion,속도향상의 물약
+민첩함의 물약,민첩함의 물약,민첩함의 물약,Dexterity Potion,민첩함의 물약
+마법사의 물약,마법사의 물약,마법사의 물약,Magic Potion,마법사의 물약
+전사의 알약,전사의 알약,전사의 알약,Warrior Pill,전사의 알약
+체력향상의 알약,체력향상의 알약,체력향상의 알약,Health Boost Pill,체력향상의 알약
+속도향상의 알약,속도향상의 알약,속도향상의 알약,Speed Pill,속도향상의 알약
+민첩함의 알약,민첩함의 알약,민첩함의 알약,Dexterity Pill,민첩함의 알약
+마법사의 알약,마법사의 알약,마법사의 알약,Magic Pill,마법사의 알약
+전사의 물약 설명,전사의 물약 설명,전사의 물약 설명,Monster damage +1,몬스터 데미지 +1
+체력향상의 물약 설명,체력향상의 물약 설명,체력향상의 물약 설명,Monster Hp +5,몬스터 체력 +5
+속도향상의 물약 설명,속도향상의 물약 설명,속도향상의 물약 설명,Monster movement speed +5%,몬스터 이동속도 +5%
+민첩함의 물약 설명,민첩함의 물약 설명,민첩함의 물약 설명,Monster evasion +3%,몬스터 회피 +3%
+마법사의 물약 설명,마법사의 물약 설명,마법사의 물약 설명,Skill damage +1,스킬 데미지 +1
+전사의 알약 설명,전사의 알약 설명,전사의 알약 설명,Monster damage +2,몬스터 데미지 +2
+체력향상의 알약 설명,체력향상의 알약 설명,체력향상의 알약 설명,Monster Hp +10,몬스터 체력 +10
+속도향상의 알약 설명,속도향상의 알약 설명,속도향상의 알약 설명,Monster movement speed +10%,몬스터 이동속도 +10%
+민첩함의 알약 설명,민첩함의 알약 설명,민첩함의 알약 설명,Monster evasion +5%,몬스터 회피 +5%
+마법사의 알약 설명,마법사의 알약 설명,마법사의 알약 설명,Skill damage +2,스킬 데미지 +2
+MapleTree 1-1 설명,MapleTree 1-1 설명,MapleTree 1-1 설명,Increases the player's Max HP by {0},플레이어 최대 Hp {0} 증가
+MapleTree 1-2 설명,MapleTree 1-2 설명,MapleTree 1-2 설명,"When a boss monster is defeated, increase the player's Max HP by {0}",보스 몬스터 처치 시 플레이어 최대 Hp {0} 증가
+MapleTree 1-3 설명,MapleTree 1-3 설명,MapleTree 1-3 설명,"Upon defeating a monster, {0}% chance to recover 1 HP",몬스터 처치 시 {0}%로 Hp 1 회복
+MapleTree 2-1 설명,MapleTree 2-1 설명,MapleTree 2-1 설명,"Upon defeating a monster, {0}% chance to recover 1 MP",몬스터 처치 시 {0}%로 Mp 1 회복
+MapleTree 2-2 설명,MapleTree 2-2 설명,MapleTree 2-2 설명,"When using a skill, {0}% chance to recover 1 MP",스킬 사용 시 {0}%로 Mp 1 회복
+MapleTree 2-3 설명,MapleTree 2-3 설명,MapleTree 2-3 설명,MP recovery speed increased by {0}%,Mp 회복 속도 {0}% 증가
+MapleTree 3-1 설명,MapleTree 3-1 설명,MapleTree 3-1 설명,Deal {0}% additional damage when attacking normal monsters,일반 몬스터 공격 시 데미지 {0}% 추가
+MapleTree 3-2 설명,MapleTree 3-2 설명,MapleTree 3-2 설명,Deal {0}% additional damage when attacking boss monsters,보스 몬스터 공격 시 데미지 {0}% 추가
+MapleTree 3-3 설명,MapleTree 3-3 설명,MapleTree 3-3 설명,"Upon defeating a boss monster, damage increases by {0}%",보스 몬스터 처치 시 데미지 {0}% 증가
+MapleTree 4-1 설명,MapleTree 4-1 설명,MapleTree 4-1 설명,Obtain {0} Mesos at the start of the game,게임 시작 시 메소 {0} 획득
+MapleTree 4-2 설명,MapleTree 4-2 설명,MapleTree 4-2 설명,"Upon defeating a monster, 50% chance to obtain {0} Mesos",몬스터 처치 시 50%로 {0} 메소 획득
+MapleTree 4-3 설명,MapleTree 4-3 설명,MapleTree 4-3 설명,Mesos acquisition rate increased by {0}%,메소 획득률 {0}%
+MapleTree 5-1 설명,MapleTree 5-1 설명,MapleTree 5-1 설명,"When the player's HP is below 25%, damage increases by {0}%",플레이어 체력이 25% 미만일 때 데미지 {0}% 증가
+MapleTree 5-2 설명,MapleTree 5-2 설명,MapleTree 5-2 설명,"When the player's HP is above 75%, damage increases by {0}%",플레이어 체력이 75% 이상일 때 데미지 {0}% 증가
+MapleTree 5-3 설명,MapleTree 5-3 설명,MapleTree 5-3 설명,Increase damage by {0}%,플레이어 데미지 {0}% 증가
+MapleTree 6-1 설명,MapleTree 6-1 설명,MapleTree 6-1 설명,"Upon tower's death, revive with {0}% HP",타워 사망 시 체력 {0}%로 부활
+MapleTree 6-2 설명,MapleTree 6-2 설명,MapleTree 6-2 설명,"Upon player's death, revive with {0}% HP",플레이어 사망 시 체력 {0}%로 부활
+MapleTree 6-3 설명,MapleTree 6-3 설명,MapleTree 6-3 설명,"Upon the monster's death, it revives with {0}% HP\nCan occur up to 5 times per map",몬스터 사망 시 체력 {0}%로 부활\n한 맵당 최대 5회
+MapleTree 7-1 설명,MapleTree 7-1 설명,MapleTree 7-1 설명,,
+MapleTree 7-2 설명,MapleTree 7-2 설명,MapleTree 7-2 설명,,
+MapleTree 7-3 설명,MapleTree 7-3 설명,MapleTree 7-3 설명,,
+MapleTree 8-1 설명,MapleTree 8-1 설명,MapleTree 8-1 설명,,
+MapleTree 8-2 설명,MapleTree 8-2 설명,MapleTree 8-2 설명,,
+MapleTree 8-3 설명,MapleTree 8-3 설명,MapleTree 8-3 설명,,
+MapleTree 9-1 설명,MapleTree 9-1 설명,MapleTree 9-1 설명,,
+MapleTree 9-2 설명,MapleTree 9-2 설명,MapleTree 9-2 설명,,
+MapleTree 9-3 설명,MapleTree 9-3 설명,MapleTree 9-3 설명,,
+MapleTree 10-1 설명,MapleTree 10-1 설명,MapleTree 10-1 설명,,
+MapleTree 10-2 설명,MapleTree 10-2 설명,MapleTree 10-2 설명,,
+MapleTree 10-3 설명,MapleTree 10-3 설명,MapleTree 10-3 설명,,
+빅토리아 아일랜드,빅토리아 아일랜드,빅토리아 아일랜드,Victoria Island,빅토리아 아일랜드
+데미지,데미지,데미지,Damage,데미지
+메소,메소,메소,Meso,메소
+부활,부활,부활,Resurrection,부활
+스킬,스킬,스킬,Skill,스킬
+몬스터,몬스터,몬스터,Monster,몬스터
+능력치,능력치,능력치,Stat,능력치
+메이플,메이플,메이플,Maple,메이플
+포탈 설명,포탈 설명,포탈 설명,{0} can be obtained,{0} 획득 가능
+선택,선택,선택,Select,선택
+강화,강화,강화,Enhance,강화
+리스항구,리스항구,리스항구,Lith Harbor,리스항구
+헤네시스,헤네시스,헤네시스,Henesys,헤네시스
+엘리니아,엘리니아,엘리니아,Ellinia,엘리니아
+커닝시티,커닝시티,커닝시티,Kerning City,커닝시티
+페리온,페리온,페리온,Perion,페리온
+슬리피우드,슬리피우드,슬리피우드,Sleepywood,슬리피우드
+카드 정보,카드 정보,카드 정보,Card Info,카드 정보
+보유 카드,보유 카드,보유 카드,Owned Card,보유 카드
+남은 카드,남은 카드,남은 카드,Remain Card,남은 카드
+메이플이 부족합니다.,메이플이 부족합니다.,메이플이 부족합니다.,There is not enough maple.,메이플이 부족합니다.
+도전 시간,도전 시간,도전 시간,Challenge time,도전 시간
+승자,승자,승자,Winner,승자
+처치한 적,처치한 적,처치한 적,Enemies Killed,처치한 적
+가한 피해량,가한 피해량,가한 피해량,Damage Received,가한 피해량
+받은 피해량,받은 피해량,받은 피해량,Damage Dealt,받은 피해량
+이전 단계 스킬을 모두 열어야 합니다.,이전 단계 스킬을 모두 열어야 합니다.,이전 단계 스킬을 모두 열어야 합니다.,You must unlock all skills in the previous tier.,이전 단계 스킬을 모두 열어야 합니다.
+이전 스킬을 열어야 합니다.,이전 스킬을 열어야 합니다.,이전 스킬을 열어야 합니다.,You must unlock the previous skill.,이전 스킬을 열어야 합니다.
+마을 선택,마을 선택,마을 선택,Select Village,마을 선택
+입장,입장,입장,Enter,입장
+이동하기,이동하기,이동하기,Enter,이동하기
+마노,마노,마노,Mano,마노
+머쉬맘,머쉬맘,머쉬맘,Mushmom,머쉬맘
+스텀피,스텀피,스텀피,Stumpy,스텀피
+블루 머쉬맘,블루 머쉬맘,블루 머쉬맘,Blue Mushmom,블루 머쉬맘
+좀비 머쉬맘,좀비 머쉬맘,좀비 머쉬맘,Zombie Mushmom,좀비 머쉬맘
+킹슬라임,킹슬라임,킹슬라임,King Slime,킹슬라임
+다일,다일,다일,Dyle,다일
+킹크랑,킹크랑,킹크랑,King Clang,킹크랑
+파우스트,파우스트,파우스트,Faust,파우스트
+포장마차,포장마차,포장마차,SnackBar,포장마차
+주니어 발록,주니어 발록,주니어 발록,Jr. Balrog,주니어 발록
+새로고침,새로고침,새로고침,Refresh,새로고침
+게임 결과,게임 결과,게임 결과,Game Result,게임 결과
+확인,확인,확인,Check,확인
+보상 : ,보상 : ,보상 : ,Reward :,보상 :
+몬스터 획득,몬스터 획득,몬스터 획득,Get Monster,몬스터 획득
+스킬 획득,스킬 획득,스킬 획득,Get Skill,스킬 획득
+능력치 획득,능력치 획득,능력치 획득,Get Stat,능력치 획득
+다음맵으로,다음맵으로,다음맵으로,Next Map,다음맵으로
+새로 고침 할 아이템이 없습니다.,새로 고침 할 아이템이 없습니다.,새로 고침 할 아이템이 없습니다.,There are no items to refresh.,새로 고침 할 아이템이 없습니다.
+메소가 부족합니다.,메소가 부족합니다.,메소가 부족합니다.,There is not enough meso.,메소가 부족합니다.

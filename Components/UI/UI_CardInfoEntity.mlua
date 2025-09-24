@@ -1,0 +1,36 @@
+@Component
+script UI_CardInfoEntity extends Component
+
+	@EventSender("LocalPlayer")
+	handler HandleSelectRandomStatEvent(SelectRandomStatEvent event)
+		-- Parameters
+		local StatType = event.StatType
+		local StatValue = event.StatValue
+		---------------------------------------------------------
+		local function UpdateCardStat(statName, value)
+		    local statElement = self.Entity:GetChildByName(statName)
+		    if statElement and statElement.Enable == true then
+		        local currentStat = tonumber(statElement.TextComponent.Text)
+		        statElement.TextComponent.Text = tostring(math.floor(currentStat + value))
+		    end
+		end
+		
+		-- 카드 타입 판별 함수
+		local function IsSkillCard(cardUI)
+		    local hpElement = cardUI:GetChildByName("Hp")
+		    -- Hp가 꺼져있으면 스킬 카드로 간주
+		    return hpElement == nil or not hpElement.Enable
+		end
+		
+		local isSkillCard = IsSkillCard(self.Entity)
+		
+		if StatType == "MonsterHp" and not isSkillCard then
+			UpdateCardStat("Hp", StatValue)
+		elseif StatType == "MonsterDamage" and not isSkillCard then
+			UpdateCardStat("Damage", StatValue)
+		elseif StatType == "SkillDamage" and isSkillCard then
+			UpdateCardStat("Damage", StatValue)
+		end
+	end
+
+end

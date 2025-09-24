@@ -1,0 +1,37 @@
+@Component
+script UI_PlayerHp extends Component
+
+	property TextComponent NameText = "8a7b6c33-43cc-4d13-a9d0-c897eaa62098"
+
+	property SliderComponent HpBar = "5aa8210d-c715-4661-a554-ee5be51c8168"
+
+	property TextComponent HpText = "b7b1db61-bf10-4d61-ba2d-257b0ae5e242"
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		self.NameText.Text = player.Nickname
+		self.HpBar.Value = player.Hp / player.MaxHp
+		self.HpText.Text = player.Hp.." / "..player.MaxHp
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnUpdate(number delta)
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		
+		self.HpBar.Value = player.Hp / player.MaxHp
+		
+		if player.Hp < 0 then
+			self.HpText.Text = "0 / "..player.MaxHp
+		else
+			self.HpText.Text = player.Hp.." / "..player.MaxHp
+		end
+	end
+
+end

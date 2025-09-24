@@ -1,0 +1,613 @@
+@Component
+script PlayerData extends Component
+
+	property boolean IsLoadedData = false
+
+	@TargetUserSync
+	property SyncTable<integer> HUD
+
+	@TargetUserSync
+	property SyncTable<integer> MapleTreeEnhance
+
+	@TargetUserSync
+	property SyncTable<integer> SelectMapleTree
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeRUID
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeOffRUID
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeDesc
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeValue
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeMaxEnhance
+
+	@TargetUserSync
+	property SyncTable<string> MapleTreeConsumeEnhanceMaple
+
+	@TargetUserSync
+	property boolean CanTowerResurrection = false
+
+	@TargetUserSync
+	property number TowerResurrectionHpRate = 0
+
+	@TargetUserSync
+	property boolean CanMonsterResurrection = false
+
+	@TargetUserSync
+	property number MonsterResurrectionHpRate = 0
+
+	@TargetUserSync
+	property integer MonsterResurrectionCount = 0
+
+	@TargetUserSync
+	property SyncTable<integer> VillageClearCount
+
+	@TargetUserSync
+	property SyncTable<number> VillageClearMinTime
+
+	method void OnBeginPlay()
+		-- 저장된 데이터를 불러오고, 내 정보에 적용합니다.
+		if self:IsServer() then
+			local mapleTreeTable = _DataService:GetTable("MapleTree")
+		
+			-- TODO
+			-- 더 좋은 방법이 있을 것
+			for i = 1, mapleTreeTable:GetRowCount() do
+				table.insert(self.MapleTreeRUID, mapleTreeTable:GetRow(i):GetItem("RUID"))
+				table.insert(self.MapleTreeOffRUID, mapleTreeTable:GetRow(i):GetItem("OffRUID"))
+				--table.insert(self.MapleTreeDesc, mapleTreeTable:GetRow(i):GetItem("Desc"))
+				table.insert(self.MapleTreeValue, mapleTreeTable:GetRow(i):GetItem("Value"))
+				table.insert(self.MapleTreeMaxEnhance, mapleTreeTable:GetRow(i):GetItem("MaxEnhance"))
+				table.insert(self.MapleTreeConsumeEnhanceMaple, mapleTreeTable:GetRow(i):GetItem("ConsumeEnhanceMaple"))
+			end
+		
+			self:LoadData(1)
+			--self.Entity.PlayerStatus:RefreshStatus()
+		end
+	end
+
+	@ExecSpace("Server")
+	method void LoadData(integer tryCount)
+		--[[
+		** DB에 저장된 데이터를 로드하고 반영하는 함수입니다. 과정은 다음과 같습니다.
+		(1) '전체 데이터'를 불러옵니다.
+		(2) 전체 데이터는 여러 페이지로 구성된 책에 비유할 수 있습니다. 각 페이지에는 페이지 이름(key)과 내용(value)을 기록하고, 반드시 한 쌍으로 기록됩니다.
+		(3) 한 페이지씩 스캔합니다. 페이지의 이름(key)이 내가 원하는 이름이면 그 페이지의 내용을 가져옵니다.
+		(4) 가져온 내용(value)를 필요한 데이터 형태로 변경합니다. (table<number>, number 등)
+		(5) 각각을 적절한 프로퍼티에 반영합니다.
+		
+		** 예시 : '내 캐릭터의 장비 보유 정보를 불러온다'
+		(1) 전체 데이터 로드
+		(2) '장비 정보'를 저장하고 있는 페이지를 찾아옵니다. (key == "Equipments")
+		(3) 해당 페이지에 적힌 value를 가져옵니다.
+		(4) 장비 보유 정보는 table<number> 형태로 저장하고 있으므로, _UtilLogic:StringToTable(value)를 사용해 불러온 value를 table<number>형태로 변경합니다.
+		(5) 변경한 값을 실제 플레이 중인 캐릭터에 반영합니다. (for i=1~#table, self.Equipments[i] = value[i])
+		
+		]]--
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- 데이터를 불러올 DB 이름 : (유저아이디)_PlayerData
+		local saveKey = self.Entity.PlayerComponent.UserId.."_PlayerData"
+		local playerDB = _DataStorageService:GetGlobalDataStorage(saveKey)
+		------------------------------------------------------------------------------
+		-- 데이터는 페이지(key + data) 형식으로 저장/불러오기됩니다.
+		-- 불러올 페이지들의 key을 storageSet={ }에 묶고, value들은 local변수 형태로 기록하기 위해 미리 선언해둡니다.
+		local storageSet = {
+			"HUD",
+			"MapleTreeEnhance",
+			"SelectMapleTree",
+			"VillageClearCount",
+			"VillageClearMinTime"
+			-- [확장] 여기에 저장하고 싶은 데이터 키들을 더 넣어주세요.
+		}
+		
+		local hudStr = ""
+		local mapleTreeEnhanceStr = ""
+		local selectMapleTreeStr = ""
+		local villageClearCountStr = ""
+		local villageClearMinTimeStr = ""
+		-- [확장] 여기에 저장하고 싶은 데이터의 로컬변수들을 선언해주세요.
+		
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (1) 데이터 전체를 로드합니다.
+		local errorCode, itemPages = playerDB:BatchGetAndWait(storageSet)
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (2.1) 에러가 발생한 경우, 최대 5회까지 재시도합니다. 실패한 경우 유저를 강퇴합니다.
+		------------------------------------------------------------------------------
+		if errorCode ~= 0 then
+			log("DB 로드 중 에러 발생 : code-"..tostring(errorCode))
+			
+			if tryCount > 5 then
+				_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+			else
+				self:LoadData(tryCount+1)
+			end
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (2.2) 정상적으로 로드된 경우, 로드한 데이터를 분류하고 엔티티에 반영합니다.
+		------------------------------------------------------------------------------
+		else
+			while true do
+				-- (2.2.1) 현재 페이지를 가져옵니다.
+				local currentPage = itemPages:GetCurrentPageDatas() -- GetCurrentPageDatas()로 현재 페이지의 목록을 가져올 수 있습니다.
+				
+				-- (2.2.2) 현재 페이지의 key정보에 따라 로드한 데이터(string)를 로컬변수에 저장합니다.
+				for _, currentStorage in pairs(currentPage) do
+					if currentStorage.KeyInfo.Key == "HUD" then
+						hudStr = currentStorage.Value
+					elseif currentStorage.KeyInfo.Key == "MapleTreeEnhance" then
+						mapleTreeEnhanceStr = currentStorage.Value
+					elseif currentStorage.KeyInfo.Key == "SelectMapleTree" then
+						selectMapleTreeStr = currentStorage.Value
+					elseif currentStorage.KeyInfo.Key == "VillageClearCount" then
+						villageClearCountStr = currentStorage.Value
+					elseif currentStorage.KeyInfo.Key == "VillageClearMinTime" then
+						villageClearMinTimeStr = currentStorage.Value
+					end
+				end
+				
+				-- (2.2.3) 마지막 페이지였다면, DB 로드를 종료합니다. (3) 과정으로 넘어갑니다.
+				if itemPages.IsLastPage == true then
+					break
+				end
+				
+				-- (2.2.4) (아니었다면) 다음 페이지로 이동합니다.
+				itemPages:MoveToNextPageAndWait()
+			end
+			
+			self.IsLoadedData = true
+			
+			------------------------------------------------------------------------------
+			------------------------------------------------------------------------------
+			-- (3) 가져온 데이터를 검증하고, 엔티티에 반영합니다.
+			-- 가져온 데이터가 유효하지 않은 경우 (isvalid(data) == nil), 저장된 데이터가 없는 것이므로 최초 값을 넣습니다.
+			-- 가져온 데이터가 있는 경우, 그에 맞춰 값을 반영합니다.
+			-- 단, 가져온 데이터는 string 형태이므로 table 또는 number 형태로 변경해서 적용해야 합니다.
+				------------------------------------------------------------------------------
+			-- (3.1) HUD 강화 데이터를 검증/반영
+			-- 1 -> Maple
+			-- 2 -> Ruby
+			-- 3 -> Meso
+			local expectedHUDCount = 3  -- 필요한 HUD 슬롯 개수
+			
+			if isvalid(hudStr) == false or hudStr == "" then
+				for i = 1, expectedHUDCount do
+					self.HUD[i] = 0
+				end
+			else
+				local tableValue = _UtilLogic:StringToTable(hudStr)
+				
+				for i=1, #tableValue do
+					self.HUD[i] = tableValue[i]
+				end
+				
+				if expectedHUDCount > #tableValue then
+					for i = #tableValue + 1, expectedHUDCount do
+						self.HUD[i] = 0
+					end
+				end
+			end
+			------------------------------------------------------------------------------
+			-- (3.2) 단풍 나무 강화 데이터를 검증/반영
+			local mapleTreeCount = _DataService:GetTable("MapleTree"):GetRowCount()
+			if isvalid(mapleTreeEnhanceStr) == false or mapleTreeEnhanceStr == "" then
+				for i=1, mapleTreeCount do
+					self.MapleTreeEnhance[i] = 0
+				end
+			else 
+				local tableValue = _UtilLogic:StringToTable(mapleTreeEnhanceStr)
+				
+				for i=1, #tableValue do
+					self.MapleTreeEnhance[i] = tableValue[i]
+				end
+				
+				if mapleTreeCount > #tableValue then
+					for i = #tableValue + 1, mapleTreeCount do
+						self.MapleTreeEnhance[i] = 0
+					end
+				end
+			end
+			------------------------------------------------------------------------------
+			-- (3.3) 단풍 나무 선택 데이터를 검증/반영
+			local mapleTreeSelectCount = _DataService:GetTable("MapleTree"):GetRowCount() / 3
+			if isvalid(selectMapleTreeStr) == false or selectMapleTreeStr == "" then
+				for i=1, mapleTreeSelectCount do
+					self.SelectMapleTree[i] = 0
+				end
+			else 
+				local tableValue = _UtilLogic:StringToTable(selectMapleTreeStr)
+				
+				for i=1, #tableValue do
+					self.SelectMapleTree[i] = tableValue[i]
+				end
+				
+				if mapleTreeSelectCount > #tableValue then
+					for i = #tableValue + 1, mapleTreeSelectCount do
+						self.SelectMapleTree[i] = 0
+					end
+				end
+			end
+			------------------------------------------------------------------------------
+			-- (3.4) 마을 클리어 횟수 데이터를 검증/반영
+			if isvalid(villageClearCountStr) == false or villageClearCountStr == "" then
+				for i=1, 8 do
+					self.VillageClearCount[i] = 0
+				end
+			else 
+				local tableValue = _UtilLogic:StringToTable(villageClearCountStr)
+				
+				for i=1, #tableValue do
+					self.VillageClearCount[i] = tableValue[i]
+				end
+			end
+			------------------------------------------------------------------------------
+			-- (3.5) 마을 클리어 최단 기록 데이터를 검증/반영
+			if isvalid(villageClearMinTimeStr) == false or villageClearMinTimeStr == "" then
+				for i=1, 8 do
+					self.VillageClearMinTime[i] = 86400
+				end
+			else 
+				local tableValue = _UtilLogic:StringToTable(villageClearMinTimeStr)
+				
+				for i=1, #tableValue do
+					self.VillageClearMinTime[i] = tableValue[i]
+				end
+			end
+			------------------------------------------------------------------------------
+		end
+	end
+
+	@ExecSpace("Server")
+	method void SaveData(integer tryCount)
+		--[[
+		** 플레이 데이터를 DB에 저장하는 함수입니다.
+		]]--
+		--------------------------------------------------------------------------
+		--------------------------------------------------------------------------
+		-- 데이터를 불러오지 못하고 퇴장하는 경우, 현재 데이터를 저장하지 않습니다. 
+		if self.IsLoadedData == false then
+			return
+		end
+		--------------------------------------------------------------------------
+		-- 저장할 DB의 이름입니다.
+		local saveKey = self.Entity.PlayerComponent.UserId.."_PlayerData"
+		local playerDB = _DataStorageService:GetGlobalDataStorage(saveKey)
+		--------------------------------------------------------------------------
+		-- 저장할 데이터들을 string 형태로 가공하고, (Key/Value)로 묶습니다.
+		local storageSet = {} 
+		storageSet["HUD"] = _UtilLogic:TableToString(self.HUD)
+		storageSet["MapleTreeEnhance"] = _UtilLogic:TableToString(self.MapleTreeEnhance)
+		storageSet["SelectMapleTree"] = _UtilLogic:TableToString(self.SelectMapleTree)
+		storageSet["VillageClearCount"] = _UtilLogic:TableToString(self.VillageClearCount)
+		storageSet["VillageClearMinTime"] = _UtilLogic:TableToString(self.VillageClearMinTime)
+		--------------------------------------------------------------------------
+		-- DB에 저장합니다.
+		local callback = function(errorCode, successKeys)
+			if errorCode == 0 then
+				log("DB Save Sucess")
+				
+			else
+				log("DB Save Error" .. tostring(errorCode))
+				
+				if tryCount > 5 then
+					log("5회 이상 재시도했으나 저장에 실패함")
+					_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+				else 
+					log("재시도합니다...", tryCount+1)
+					self:SaveData(tryCount+1)
+				end
+			end
+		end
+		
+		playerDB:BatchSetAsync(storageSet, callback)
+		--------------------------------------------------------------------------
+	end
+
+	@ExecSpace("ServerOnly")
+	method void OnEndPlay()
+		-- 게임을 종료할 때 저장합니다.
+		self:SaveData(1)
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnSyncProperty(string name, any value)
+		if name == "HUD" then
+			local hud = _EntityService:GetEntityByPath("/ui/HUDGroup")
+			hud.UI_HUD:RefreshUI()
+		elseif name == "MapleTreeEnhance" then
+			local mapleTree = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup")
+			mapleTree.UI_MapleTreePopup:RefreshUI()
+		elseif name == "SelectMapleTree" then
+			local mapleTree = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup")
+			mapleTree.UI_MapleTreePopup:RefreshUI()
+		end
+	end
+
+	@ExecSpace("Server")
+	method void UpdateMapleTreeEnhance(integer mapleTreeIndex, integer value)
+		self.MapleTreeEnhance[mapleTreeIndex] = value
+	end
+
+	@ExecSpace("Server")
+	method void UpdateSelectMapleTree(integer mapleTreeTier, integer index)
+		self.SelectMapleTree[mapleTreeTier] = index
+	end
+
+	@ExecSpace("Server")
+	method void GetMaple(integer amount)
+		self.HUD[1] += amount
+	end
+
+	@ExecSpace("Client")
+	method boolean ConsumeMaple(integer amount)
+		if self.HUD[1] < amount then
+			return false
+		end
+		
+		self:GetMaple(-amount)
+		return true
+	end
+
+	@ExecSpace("Server")
+	method void GetRuby(integer amount)
+		self.HUD[2] += amount
+	end
+
+	@ExecSpace("Client")
+	method boolean ConsumeRuby(integer amount)
+		if self.HUD[2] < amount then
+			return false
+		end
+		
+		self:GetRuby(-amount)
+		return true
+	end
+
+	@ExecSpace("Server")
+	method void GetMeso(integer amount)
+		if amount < 0 then
+			self.HUD[3] += amount
+		else
+			self.HUD[3] += (amount * (1 + (self.Entity.PlayerStat.AdditionalMesoGetRate / 100)))
+		end
+	end
+
+	@ExecSpace("Client")
+	method boolean ConsumeMeso(integer amount)
+		if self.HUD[3] < amount then
+			return false
+		end
+		
+		self:GetMeso(-amount)
+		return true
+	end
+
+	@ExecSpace("Server")
+	method void ApplyGameStartPassiveSkill()
+		-- 게임 시작 시 플레이어 최대 Hp 증가
+		if self.SelectMapleTree[1] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[1])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[1], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.Player:GetMaxHp(tonumber(value))
+		end
+		
+		-- 게임 시작 시 플레이어 Mp 리젠 속도 증가
+		if self.SelectMapleTree[2] == 3 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[6])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[6], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.Player:GetMpRegenRate(tonumber(value))
+		end
+		
+		-- 게임 시작 시 일반 몬스터 데미지 증가
+		if self.SelectMapleTree[3] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[7])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[7], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.PlayerStat:ApplyAdditionalNormalMonsterDamageRate(tonumber(value))
+		end
+		
+		-- 게임 시작 시 보스 몬스터 데미지 증가
+		if self.SelectMapleTree[3] == 2 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[8])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[8], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.PlayerStat:ApplyAdditionalBossMonsterDamageRate(tonumber(value))
+		end
+		
+		-- 게임 시작 시 메소 획득
+		if self.SelectMapleTree[4] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[10])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[10], ",")
+			local value = valueTable[currentLevel]
+			self:GetMeso(tonumber(value))
+		end
+		
+		-- 메소 획득률 증가
+		if self.SelectMapleTree[4] == 3 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[12])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[12], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.PlayerStat:ApplyAdditionalMesoGetRate(tonumber(value))
+		end
+		
+		-- 게임 시작 시 데미지 증가 체크
+		if self.SelectMapleTree[5] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[13])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[13], ",")
+			local value = tonumber(valueTable[currentLevel])
+			self.Entity.Player.IsFury = true
+			self.Entity.Player.FuryDamageRate = value
+		end
+		
+		-- 게임 시작 시 데미지 증가 체크
+		if self.SelectMapleTree[5] == 2 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[14])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[14], ",")
+			local value = tonumber(valueTable[currentLevel])
+			self.Entity.Player.IsConfidence = true
+			self.Entity.Player.ConfidenceDamageRate = value
+		end
+		
+		-- 게임 시작 시 데미지 증가
+		if self.SelectMapleTree[5] == 3 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[15])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[15], ",")
+			local value = valueTable[currentLevel]
+			self.Entity.PlayerStat:ApplyAdditionalDamageRate(tonumber(value))
+		end
+		
+		-- 게임 시작 시 타워 부활 설정
+		if self.SelectMapleTree[6] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[16])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[16], ",")
+			local value = tonumber(valueTable[currentLevel])
+			self.CanTowerResurrection = true
+			self.TowerResurrectionHpRate = value / 100
+		end
+		
+		-- 게임 시작 시 플레이어 부활 설정
+		if self.SelectMapleTree[6] == 2 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[17])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[17], ",")
+			local value = tonumber(valueTable[currentLevel])
+			self.Entity.Player.CanResurrection = true
+			self.Entity.Player.ResurrectionHp = self.Entity.Player.MaxHp * (value / 100)
+		end
+		
+		-- 게임 시작 시 몬스터 부활 증가
+		if self.SelectMapleTree[6] == 3 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[18])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[18], ",")
+			local value = tonumber(valueTable[currentLevel])
+			self.CanMonsterResurrection = true
+			self.MonsterResurrectionHpRate = value / 100
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ApplyKillEnemyPassiveSkill(string type, Entity monster)
+		-- 몬스터 처치 시 실행되는 함수
+		-- 여기에서 패시브 스킬 중 몬스터 처치에 관한 로직 실행
+		-- 몬스터 처치 시 로직
+		-- 몬스터 처치 시 %로 체력 1 회복
+		if self.SelectMapleTree[1] == 3 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[3])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[3], ",")
+			local value = valueTable[currentLevel]
+			
+			local random = _UtilLogic:RandomIntegerRange(1, 100)
+			
+			if random <= tonumber(value) then
+				self.Entity.Player:RecoverHp(1)
+			end
+		end
+		
+		-- 몬스터 처치 시 %로 Mp 1 회복
+		if self.SelectMapleTree[2] == 1 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[4])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[4], ",")
+			local value = valueTable[currentLevel]
+				
+			local random = _UtilLogic:RandomIntegerRange(1, 100)
+			
+			if random <= tonumber(value) then
+				self.Entity.Player:RecoverMp(1)
+			end
+		end
+		
+		-- 몬스터 처치 시 50%로 메소 획득
+		if self.SelectMapleTree[4] == 2 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[11])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[11], ",")
+			local value = valueTable[currentLevel]
+			
+			local random = _UtilLogic:RandomIntegerRange(1, 100)
+			
+			if random <= 50 then
+				monster.Monster:DropMeso(tonumber(value))
+			end
+		end
+		
+		-- 보스 몬스터 or 일반 몬스터 처치 시 로직
+		if type == "BossMonster" then
+			-- 보스 몬스터 처치 시 최대 HP 증가
+			if self.SelectMapleTree[1] == 2 then
+				local currentLevel = tonumber(self.MapleTreeEnhance[2])
+				local valueTable = _UtilLogic:Split(self.MapleTreeValue[2], ",")
+				local value = valueTable[currentLevel]
+				self.Entity.Player:GetMaxHp(tonumber(value))
+			end
+			
+			-- 보스 몬스터 처치 시 데미지 증가
+			if self.SelectMapleTree[3] == 3 then
+				local currentLevel = tonumber(self.MapleTreeEnhance[9])
+				local valueTable = _UtilLogic:Split(self.MapleTreeValue[9], ",")
+				local value = valueTable[currentLevel]
+				self.Entity.PlayerStat:ApplyAdditionalDamageRate(tonumber(value))
+			end
+		elseif type == "NormalMonster" then
+		
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ApplyUseSkillPassiveSkill()
+		-- 스킬 사용 시 %로 Mp 1 회복
+		if self.SelectMapleTree[2] == 2 then
+			local currentLevel = tonumber(self.MapleTreeEnhance[5])
+			local valueTable = _UtilLogic:Split(self.MapleTreeValue[5], ",")
+			local value = valueTable[currentLevel]
+				
+			local random = _UtilLogic:RandomIntegerRange(1, 100)
+			
+			if random <= tonumber(value) then
+				self.Entity.Player:RecoverMp(1)
+			end
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ApplyPlayerHpChange()
+		local player = self.Entity.Player
+		local hpRate = player.Hp / player.MaxHp
+		
+		if player.IsFury and hpRate < 0.25 then
+			if player.OnFury == false then
+				player.OnFury = true
+				self.Entity.PlayerStat:ApplyAdditionalDamageRate(player.FuryDamageRate)
+				log("Fury상태 진입")
+			end
+		elseif player.IsFury and hpRate >= 0.25 then
+			if player.OnFury then
+				player.OnFury = false
+				self.Entity.PlayerStat:ApplyAdditionalDamageRate(-player.FuryDamageRate)
+				log("Fury상태 해제")
+			end
+		end
+		
+		if player.IsConfidence and hpRate >= 0.75 then
+			if player.OnConfidence == false then
+				player.OnConfidence = true
+				self.Entity.PlayerStat:ApplyAdditionalDamageRate(player.ConfidenceDamageRate)
+				log("Confidence상태 진입")
+			end
+		elseif player.IsConfidence and hpRate < 0.75 then
+			if player.OnConfidence then
+				player.OnConfidence = false
+				self.Entity.PlayerStat:ApplyAdditionalDamageRate(-player.ConfidenceDamageRate)
+				log("Confidence상태 해제")
+			end
+		end
+	end
+
+end

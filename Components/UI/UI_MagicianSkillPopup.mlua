@@ -1,0 +1,87 @@
+@Component
+script UI_MagicianSkillPopup extends Component
+
+	@ExecSpace("Client")
+	method void Function1()
+		
+	end
+
+	@EventSender("Entity", "ea38d573-7749-4327-9c49-964c4e47d805")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.Entity:SetEnable(false)
+	end
+
+	@EventSender("Entity", "735cc28f-c10e-4c87-8a45-6a59e9a4d4ef")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+	end
+
+	@EventSender("Entity", "b92a1f72-0b63-4564-8922-05d56f46a830")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+	end
+
+	@EventSender("Entity", "bac865fe-1a2a-47b5-9d53-b7614deec00a")
+	handler HandleButtonClickEvent4(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+	end
+
+	@EventSender("Entity", "ace82fa0-8ba4-45c9-86aa-029662a82892")
+	handler HandleButtonClickEvent5(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+	end
+
+	@EventSender("Entity", "05e8e25f-b551-4f7b-8834-db19577ef6a5")
+	handler HandleButtonClickEvent6(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+	end
+
+end

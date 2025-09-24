@@ -1,0 +1,6 @@
+@Event
+script KillEnemyEvent extends EventType
+
+	property string Type = ""
+
+end

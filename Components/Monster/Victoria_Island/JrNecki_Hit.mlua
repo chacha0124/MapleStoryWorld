@@ -1,0 +1,19 @@
+@Component
+script JrNecki_Hit extends MonsterHit
+
+	method boolean IsHitTarget(string attackInfo)
+		local rand = _UtilLogic:RandomIntegerRange(1, 100)
+		
+		-- 20% 확률로 회피
+		-- TODO
+		-- 20% 매직넘버 교체 필요
+		-- 데미지 스킨 교체 필요
+		if rand < 20 then
+			_DamageSkinService:PlayTextDamage(self.Entity, _EntityService:GetEntity(attackInfo).DamageSkinSettingComponent.DamageSkinId.DataId, DamageSkinTextType.Miss, DamageSkinTweenType.Default, Vector2.zero, Vector2.one, 1 )
+			return false
+		end
+		
+		return true
+	end
+
+end

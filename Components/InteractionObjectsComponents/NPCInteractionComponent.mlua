@@ -1,0 +1,38 @@
+@Component
+script NPCInteractionComponent extends GuideKeyComponent
+
+	property Entity TargetUI = nil
+
+	property string InteractionSoundRUID = ""
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		__base:OnBeginPlay()
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		if self.TargetUI ~= nil and self.TargetUI.Enable == false then
+			self.TargetUI.Enable = true
+		
+			if self.InteractionSoundRUID ~= "" then
+				_SoundService:PlaySound(self.InteractionSoundRUID, 1)
+			end
+			
+			if self.TargetUI.Path == "/ui/PopupGroup/CardSelectPopup" then
+				
+			elseif self.TargetUI.Path == "/ui/PopupGroup/VillageEnterPopup" then
+				
+			end
+		end
+	end
+
+end

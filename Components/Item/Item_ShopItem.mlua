@@ -1,0 +1,126 @@
+@Component
+script Item_ShopItem extends NPCInteractionComponent
+
+	property string ItemType = ""
+
+	property string ItemName = ""
+
+	property integer MesoValue = 0
+
+	@ExecSpace("Client")
+	method void InitCard(Card cardInfo)
+		self.ItemType = "Card"
+		self.ItemName = cardInfo["Name"]
+		
+		local PlayerStat = _UserService.LocalPlayer.PlayerStat
+		
+		self.Entity:GetChildByName("Title").TextComponent.Text = cardInfo["Name"]
+		self.Entity:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = cardInfo["RUID"]
+		self.Entity:GetChildByName("Cost").TextComponent.Text = tostring(cardInfo["Cost"])
+		--self.Entity:GetChildByName("Desc").TextComponent.Text = cardInfo["Desc"]
+		local desc = _LocalizationService:GetTextFormat(cardInfo.Name.." 설명", cardInfo.DescValue)
+		if desc ~= cardInfo.Name.." 설명" then
+			self.Entity:GetChildByName("Desc").TextComponent.Text = desc
+		else
+			self.Entity:GetChildByName("Desc").TextComponent.Text = ""
+		end
+		
+		if cardInfo["Hp"] == 0 then
+			self.Entity:GetChildByName("Hp").Enable = false
+		else
+			self.Entity:GetChildByName("Hp").Enable = true
+			self.Entity:GetChildByName("Hp").TextComponent.Text = tostring(math.floor(cardInfo["Hp"] + PlayerStat.AdditionalMonsterHp))
+		end
+			
+		if cardInfo["Damage"] == 0 then
+			self.Entity:GetChildByName("Damage").Enable = false
+		else
+			self.Entity:GetChildByName("Damage").Enable = true
+			if cardInfo["Type"] == "Spawn" then
+				self.Entity:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(cardInfo["Damage"] + PlayerStat.AdditionalMonsterDamage))
+			elseif cardInfo["Type"] == "Skill" then
+				self.Entity:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(cardInfo["Damage"] + PlayerStat.AdditionalSkillDamage))
+			end
+		end
+		
+		if cardInfo["Cost"] <= 3 then
+			self.MesoValue = 50
+		elseif cardInfo["Cost"] <= 6 then
+			self.MesoValue = 100
+		elseif cardInfo["Cost"] <= 9 then
+			self.MesoValue = 150
+		else
+			self.MesoValue = 200
+		end
+		
+		local guideEntity = self.Entity:GetChildByName("Guide_Key")
+		guideEntity:GetChildByName("UIText").TextComponent.Text = tostring(self.MesoValue).." ".._LocalizationService:GetText("메소")
+		
+		self.GuideEntity = guideEntity
+		self.GuideEntity.Enable = false
+	end
+
+	@ExecSpace("Client")
+	method void InitStat(Stat statInfo)
+		self.ItemType = "Stat"
+		self.ItemName = statInfo["Name"]
+		
+		self.Entity:GetChildByName("Cost"):SetEnable(false)
+		self.Entity:GetChildByName("Hp"):SetEnable(false)
+		self.Entity:GetChildByName("Damage"):SetEnable(false)
+		
+		self.Entity:GetChildByName("Title").TextComponent.Text = statInfo["Name"]
+		self.Entity:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = statInfo["RUID"]
+		self.Entity:GetChildByName("Desc").TextComponent.Text = _LocalizationService:GetText(statInfo.Name.." 설명")
+		
+		if statInfo["Grade"] ==  "Normal" then
+			self.MesoValue = 50
+		elseif statInfo["Grade"] == "Rare" then
+			self.MesoValue = 100
+		end
+		
+		local guideEntity = self.Entity:GetChildByName("Guide_Key")
+		guideEntity:GetChildByName("UIText").TextComponent.Text = tostring(self.MesoValue).." ".._LocalizationService:GetText("메소")
+		
+		self.GuideEntity = guideEntity
+		self.GuideEntity.Enable = false
+	end
+
+	@ExecSpace("Client")
+	method void SetEnableFalse()
+		self.Entity:SetEnable(false)
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: InteractionComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		if self.InteractionSoundRUID ~= "" then
+			_SoundService:PlaySound(self.InteractionSoundRUID, 1)
+		end
+		
+		if _UserService.LocalPlayer.PlayerData:ConsumeMeso(self.MesoValue) == false then
+			_UIToast:ShowMessage(_LocalizationService:GetText("메소가 부족합니다."))
+			return
+		end
+		
+		if self.ItemType == "Card" then
+			_UserService.LocalPlayer.PlayerCard:GetCardFromShop(self.ItemName)
+		elseif self.ItemType == "Stat" then
+			_UserService.LocalPlayer.PlayerStat:ApplyPlayerStatFromShop(self.ItemName)
+		end
+		
+		self.Entity:SetEnable(false)
+	end
+
+end

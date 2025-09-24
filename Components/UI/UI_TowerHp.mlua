@@ -1,0 +1,46 @@
+@Component
+script UI_TowerHp extends Component
+
+	property TextComponent NameText = "0cab577a-e30d-490f-a886-cfc2ba61bca6"
+
+	property SliderComponent HpBar = "f68de2b8-a310-4c23-970a-0dcf2aeffb86"
+
+	property TextComponent HpText = "e6ecf289-3b6c-4ba7-9a7b-7140ff1a945e"
+
+	property string CurMapName = ""
+
+	@ExecSpace("ClientOnly")
+	method void Init(string mapName)
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		
+		self.CurMapName = mapName
+		
+		local tower = _EntityService:GetEntityByPath("/maps/"..self.CurMapName.."/Tower")
+		
+		self.NameText.Text = _LocalizationService:GetText(self.CurMapName)
+		self.HpBar.Value = tower.Tower.Hp / tower.Tower.MaxHp
+		self.HpText.Text = tower.Tower.Hp.." / "..tower.Tower.MaxHp
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnUpdate(number delta)
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		
+		local tower = _EntityService:GetEntityByPath("/maps/"..self.CurMapName.."/Tower")
+		
+		self.HpBar.Value = tower.Tower.Hp / tower.Tower.MaxHp
+		
+		if tower.Tower.Hp < 0 then
+			self.HpText.Text = "0 / "..tower.Tower.MaxHp
+		else
+			self.HpText.Text = tower.Tower.Hp.." / "..tower.Tower.MaxHp
+		end
+	end
+
+end

@@ -1,0 +1,46 @@
+﻿Name,ModelID,RUID,Type,Hp,Damage,MoveSpeed,AttackInterval,AttackRange,MaxTargetNum,SpawnCount,SpawnMonsters,DropMeso,SpawnMap
+마노,model://50d39a28-4120-4db8-a3b2-efda64465d73,f284a303287f4fc1abf27945ca3b041e,BossMonster,200,15,0.3,1,0.5,1,5,"달팽이,파란 달팽이,빨간 달팽이","20,30",리스항구
+머쉬맘,model://f74f489d-9641-4fe1-ae53-60b47d08eafb,9e29467cb79843fb88eefa56e6a0b4f9,BossMonster,250,12,0.35,3,2.5,3,5,"주황버섯,시니컬한 주황버섯","30,50",헤네시스
+스텀피,model://843e11c3-b601-4e27-b6de-22b7bda95e2e,fdaf36ccb88b429e9ee25dd542a1e2f6,BossMonster,300,20,0.3,1.5,2.5,3,5,"고스텀프,히죽대는 고스텀프","50,100",페리온
+블루 머쉬맘,model://dd25c3a4-fdee-4fb4-838b-16e648aa90df,db23a8307fe842a28ac45261d79e3db9,BossMonster,350,15,0.35,3,2.5,3,5,"파란버섯,우는 파란버섯","75,150",헤네시스
+좀비 머쉬맘,model://46cde011-7014-40e6-b2d3-3335ceb7d12e,32af5ae0fd7142b887da841881454e6d,BossMonster,400,18,0.35,3,2.5,3,5,"좀비버섯,짜증내는 좀비버섯","100,200",슬리피우드
+킹슬라임,model://90d5e5c1-0339-43cf-821c-8f18220750e6,cd1c8ff09b9747d18d0d47d77bb9302a,BossMonster,450,20,0.35,3,2.5,3,5,슬라임,"200,300",커닝시티
+다일,model://e12c0c28-a822-4e07-804a-376f74e71b02,a10b0491c1fa4dfb9b155bdfe354ebb9,BossMonster,500,22,0.3,1,1.5,2,5,"리게이터,크로코","300,500",커닝시티
+킹크랑,model://d28e6e7a-a5e3-4545-bf8b-eca85949496a,e339e286c7f04705a77825de5c50d440,BossMonster,550,25,0.35,1,1.5,2,5,"로랑,클랑","350,600",엘리니아
+파우스트,model://5530f784-8e15-4dda-b3ea-25996bd163a5,e43696b818454db4b82cab1853a3604c,BossMonster,600,27,0.35,1,2,2,5,"루팡,좀비루팡","400,600",엘리니아
+포장마차,model://e74cc6f7-9077-407c-89d8-8596ccb39a15,d49d8fe6aa95489896c9e7ab9a992045,BossMonster,650,30,0.3,3,2.5,3,5,"다크 드레이크,아이스 드레이크","500,750",슬리피우드
+주니어 발록,model://481426bf-fa90-44df-9889-d1d343064d65,fdad728c95af481abb02bf29f68bca29,BossMonster,750,35,0.3,4,3,4,5,"타우로마시스,타우로스피어","500,1000",슬리피우드
+달팽이,model://3a910342-4e04-4a47-ba41-d7f07c0f3f57,,NormalMonster,8,3,0.7,1,0.5,1,1,,"1,3",
+파란 달팽이,model://51dd6302-7d99-4557-9973-78d1ea01f816,,NormalMonster,12,5,0.6,1,0.5,1,1,,"2,4",
+빨간 달팽이,model://9b0885f4-1369-4198-a7d2-4263bbae23cd,,NormalMonster,25,7,0.5,1,0.5,1,1,,"3,5",
+주황버섯,model://77e68c5c-28a6-4b86-b033-942a4d61966c,,NormalMonster,12,6,0.7,1,0.5,1,1,,"3,4",
+시니컬한 주황버섯,model://f8cebb67-4c3c-4e21-a0a6-6f1bf2f3f723,,NormalMonster,25,8,0.7,1,0.5,1,1,,"4,5",
+고스텀프,model://86c35041-a194-4d6d-ab0e-1d4f82a67fe1,,NormalMonster,15,7,0.6,1,0.5,1,1,,"5,7",
+히죽대는 고스텀프,model://0d954c08-a367-42cc-a31a-43302cb156c2,,NormalMonster,30,9,0.6,1,0.5,1,1,,"7,10",
+파란버섯,model://bd1a494c-7437-444b-9255-a301e22eb208,,NormalMonster,18,8,0.7,1,0.5,1,1,,"7,10",
+우는 파란버섯,model://95f3fd31-b768-441f-bc39-86202d8599b9,,NormalMonster,32,10,0.7,1,0.5,1,1,,"10,12",
+좀비버섯,model://4403899d-5441-4100-b4cf-3b0873c23c65,,NormalMonster,23,9,0.7,1,0.5,1,1,,"10,15",
+짜증내는 좀비버섯,model://8a770eb1-7226-441d-a811-6a96e21d9353,,NormalMonster,35,12,0.7,1,0.5,1,1,,"12,18",
+슬라임,model://a9387397-058f-490e-b04b-60d7f951f689,,NormalMonster,35,12,0.8,1,0.5,1,2,,"15,25",
+리게이터,model://448cb1b2-3ab9-4fc5-855d-a9cc74583086,,NormalMonster,40,12,0.5,1,0.5,1,1,,"20,30",
+크로코,model://722351a5-437c-4d56-8b36-c278a36765a4,,NormalMonster,45,15,0.5,1,0.5,1,1,,"25,35",
+로랑,model://ed1f9da8-1250-42c2-af3f-bb835483ebb4,,NormalMonster,50,13,0.7,1,0.5,1,1,,"30,50",
+클랑,model://148ba647-6d02-4fe2-bd91-ded21aa8a3c9,,NormalMonster,55,15,0.7,1,0.5,1,1,,"40,60",
+루팡,model://062a8549-e227-41de-a836-7f51292da643,,NormalMonster,60,14,0.7,1.5,1.5,1,1,,"45,50",
+좀비루팡,model://4c8bcf4a-dc23-4bb4-9204-f43cb57c5ec8,,NormalMonster,65,16,0.7,1.5,1.5,1,1,,"50,55",
+다크 드레이크,model://49fcea9f-c22a-4381-bee9-34e252088400,,NormalMonster,70,18,0.6,1.5,1.5,1,1,,"50,70",
+아이스 드레이크,model://e0f6e089-2f99-4281-bbf8-2cb937b2f67c,,NormalMonster,80,20,0.6,1.5,1.5,1,1,,"60,80",
+타우로마시스,model://842fdab6-4521-44af-84de-dfd06610a31f,,NormalMonster,90,22,0.5,2,1.5,2,1,,"50,70",
+타우로스피어,model://e7d1ef9f-2fe7-4914-a4b1-f704688368ff,,NormalMonster,100,25,0.5,2,1.5,2,1,,"70,100",
+,,,,,,,,,,,,,
+초록버섯,model://1942e89c-d767-45f5-ba66-4cdd57f58897,475250b9550347439296909058ced9eb,PlayerMonster,15,3,0.7,1,0.7,1,,,,
+파이어보어,model://25c3c0f0-5a2d-4b1d-a7db-589c2a1208a6,8f4b998df60541768f60b28f1030243b,PlayerMonster,30,6,0.7,1,0.7,1,,,,
+스켈레톤 사병,model://0f21086e-c229-4c4a-90fc-a71d1f9ecd03,1a1484d8c6d24c8696b0369ff65c892f,PlayerMonster,60,10,0.5,1,0.8,1,,,,
+와일드카고,model://50ad97b5-fdc7-418c-bc62-3201bcacfa04,cd7436da20534e5e97b17c6facf460d2,PlayerMonster,120,18,0.6,1,1.2,1,,,,
+주니어 네키,model://0728f78f-d122-49bc-919f-609342432e97,af00dcdfe6e64ed59fdaf7720429f745,PlayerMonster,50,4,0.7,0.8,0.3,1,,,,
+아이언 호그,model://3a1ab3a6-5262-466f-9141-5fe8f2b18bd6,d8ff3cda7a564c1e9fa06e7afaa6999f,PlayerMonster,70,6,0.6,1,0.6,1,,,,
+스톤골렘,model://06cbd507-ef75-4aa6-a32d-5eab316a1247,2ef159c2e9f646ae96fcf6c5101c25dc,PlayerMonster,120,10,0.4,1.5,0.6,1,,,,
+웡키 허수아비,model://fadcc80d-2639-4e42-8779-ef61a4442cc6,f1570c7959c54f0cbd13a2c8d58d903c,PlayerMonster,300,0,0,0,0,0,,,,
+페어리,model://453cdd53-7230-452e-8c39-097948256ff7,717d0dc8989c48ecb189ac601e396ac1,PlayerMonster,25,5,0.7,0.8,1,1,,,,
+주니어 부기,model://a2b8feb2-0e4a-4782-a65d-95b018c4fdda,a3a975a54db1454e8d58e7843b41f775,PlayerMonster,30,7,0.7,0.8,1,1,,,,
+,,,,,,,,,,,,,

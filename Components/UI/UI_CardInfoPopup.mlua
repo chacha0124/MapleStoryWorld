@@ -1,0 +1,242 @@
+@Component
+script UI_CardInfoPopup extends Component
+
+	property boolean IsInit = false
+
+	@ExecSpace("ClientOnly")
+	method void Init()
+		if self.IsInit == true then
+			return
+		end
+		
+		-- 초기 세팅
+		
+		-- 보유 카드 버튼 이미지 클릭 버튼으로 변경
+		local OwnedButton = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoButton/OwendButton")
+		OwnedButton.SpriteGUIRendererComponent.ImageRUID = "8122dd6f67f3d9b4db8a3152172f9063"
+		
+		-- 남은 카드 버튼 이미지 일반 버튼으로 변경
+		local CurButton = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoButton/CurButton")
+		CurButton.SpriteGUIRendererComponent.ImageRUID = "cc3457b8e97b3e14f9d5c39ccdd640bf"
+		
+		local OwnedInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/OwnedInfoTab")
+		local CurInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/CurInfoTab")
+		
+		OwnedInfoTab:SetEnable(true)
+		CurInfoTab:SetEnable(false)
+		
+		self:CurCardInfoTabUpdate("")
+		
+		self.IsInit = true
+	end
+
+	@ExecSpace("ClientOnly")
+	method void CurCardInfoTabUpdate(string CardName)
+		if CardName == "" then
+			log("카드 셔플 - 남은 카드 업데이트")
+		else
+			log(CardName.." 카드 획득")
+		end
+		
+		local OwnedInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/OwnedInfoTab")
+		local CurInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/CurInfoTab")
+		
+		local allDisabled = true
+		local enableCheck = false
+		if CardName ~= "" then
+			-- CurInfoTab 자식 중 Title이 CardName과 같은 Entity를 비활성화
+			for _, child in ipairs(CurInfoTab.Children) do
+				local titleEntity = child:GetChildByName("Title")
+				if child.Enable and titleEntity and titleEntity.TextComponent.Text == _LocalizationService:GetText(CardName) and enableCheck == false then
+					child.Enable = false
+					enableCheck = true
+				end
+				-- 모든 자식이 Enable = false인지 확인
+				if child.Enable then
+					allDisabled = false
+				end
+			end
+		end
+		
+		-- CurCardTab의 자식 수가 OwnedCardTab의 자식 수보다 적다면 갯수 맞추기
+		local cardModelID = "model://7ba8f16b-376e-4a3d-9124-6743070e95d0" -- 카드 모델 ID
+		while #CurInfoTab.Children < #OwnedInfoTab.Children do
+			local newCard = _SpawnService:SpawnByModelId(cardModelID, "Card", Vector3.zero, CurInfoTab)
+			newCard:SetEnable(false)
+		end
+		
+		-- CurCardTab의 모든 자식이 Enable = false라면 모두 Enable = true로 변경
+		if allDisabled then
+			for i, child in ipairs(CurInfoTab.Children) do
+				child.Enable = true
+				child:GetChildByName("Title").TextComponent.Text = OwnedInfoTab.Children[i]:GetChildByName("Title").TextComponent.Text
+				child:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = OwnedInfoTab.Children[i]:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID
+				child:GetChildByName("Cost").TextComponent.Text = OwnedInfoTab.Children[i]:GetChildByName("Cost").TextComponent.Text
+				child:GetChildByName("Desc").TextComponent.Text = OwnedInfoTab.Children[i]:GetChildByName("Desc").TextComponent.Text
+				if OwnedInfoTab.Children[i]:GetChildByName("Hp").Enable then
+					child:GetChildByName("Hp"):SetEnable(true)
+					child:GetChildByName("Hp").TextComponent.Text = tostring(OwnedInfoTab.Children[i]:GetChildByName("Hp").TextComponent.Text)
+				else
+					child:GetChildByName("Hp"):SetEnable(false)
+				end
+		
+				if OwnedInfoTab.Children[i]:GetChildByName("Damage").Enable then
+					child:GetChildByName("Damage"):SetEnable(true)
+					child:GetChildByName("Damage").TextComponent.Text = tostring(OwnedInfoTab.Children[i]:GetChildByName("Damage").TextComponent.Text)
+				else
+					child:GetChildByName("Damage"):SetEnable(false)
+				end
+			end
+		end
+	end
+
+	@EventSender("Entity", "e1230d55-66c7-42bc-aaf3-21c1697411a5")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.Entity:SetEnable(false)
+	end
+
+	@EventSender("LocalPlayer")
+	handler HandleOwnedCardChangeEvent(OwnedCardChangeEvent event)
+		-- Parameters
+		local CardInfoTable = event.CardInfoTable
+		---------------------------------------------------------
+		for i = 1, #CardInfoTable do
+			log("보유 카드"..i.." "..CardInfoTable[i].Name)
+		end
+		
+		-- 게임 시작 or 랜덤 카드 선택 등 보유 카드에 변동이 생겼을 경우 보유 카드 목록 업데이트
+		
+		function UpdateCardUI(cardUI, cardInfo)
+			local PlayerStat = _UserService.LocalPlayer.PlayerStat
+			
+		    cardUI:GetChildByName("Title").TextComponent.Text = cardInfo["Name"]
+		    cardUI:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = cardInfo["RUID"]
+		    cardUI:GetChildByName("Cost").TextComponent.Text = tostring(cardInfo["Cost"])
+		    --cardUI:GetChildByName("Desc").TextComponent.Text = cardInfo["Desc"]
+			local desc = _LocalizationService:GetTextFormat(cardInfo.Name.." 설명", cardInfo.DescValue)
+			if desc ~= cardInfo.Name.." 설명" then
+				cardUI:GetChildByName("Desc").TextComponent.Text = desc
+			else
+				cardUI:GetChildByName("Desc").TextComponent.Text = ""
+			end
+			if cardInfo["Hp"] == 0 then
+				cardUI:GetChildByName("Hp").Enable = false
+			else
+				cardUI:GetChildByName("Hp").Enable = true
+				cardUI:GetChildByName("Hp").TextComponent.Text = tostring(math.floor(cardInfo["Hp"] + PlayerStat.AdditionalMonsterHp))
+			end
+			
+			if cardInfo["Damage"] == 0 then
+				cardUI:GetChildByName("Damage").Enable = false
+			else
+				cardUI:GetChildByName("Damage").Enable = true
+				if cardInfo["Type"] == "Spawn" then
+					cardUI:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(cardInfo["Damage"] + PlayerStat.AdditionalMonsterDamage))
+				elseif cardInfo["Type"] == "Skill" then
+					cardUI:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(cardInfo["Damage"] + PlayerStat.AdditionalSkillDamage))
+				end
+			end
+		end
+		
+		
+		local cardPanel = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/OwnedInfoTab") -- 보유 카드 패널
+		local cardModelID = "model://7ba8f16b-376e-4a3d-9124-6743070e95d0" -- 카드 모델 ID
+		
+		-- 초기 로딩: 카드 모델이 없는 경우 생성
+		while #cardPanel.Children < #CardInfoTable do
+			_SpawnService:SpawnByModelId(cardModelID, "Card", Vector3.zero, cardPanel)
+		end
+		
+		-- 보유 카드 목록 순회하며 UI 업데이트
+		for i, cardInfo in ipairs(CardInfoTable) do
+			local cardUI = cardPanel.Children[i] -- UI에서 i번째 카드
+			UpdateCardUI(cardUI, cardInfo)
+		end
+	end
+
+	@EventSender("Entity", "73205148-fe90-4153-a3a0-e8b432389c29")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local Entity = event.Entity
+		---------------------------------------------------------
+		-- 보유 카드 버튼 클릭 이벤트
+		
+		-- 버튼이 이미 클릭 이미지라면 return
+		if Entity.SpriteGUIRendererComponent.ImageRUID == "8122dd6f67f3d9b4db8a3152172f9063" then
+			return
+		end
+		
+		-- 클릭 버튼 이미지로 변경
+		Entity.SpriteGUIRendererComponent.ImageRUID = "8122dd6f67f3d9b4db8a3152172f9063"
+		
+		-- 남은 카드 버튼 이미지 일반 버튼으로 변경
+		local CurButton = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoButton/CurButton")
+		CurButton.SpriteGUIRendererComponent.ImageRUID = "cc3457b8e97b3e14f9d5c39ccdd640bf"
+		
+		local OwnedInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/OwnedInfoTab")
+		local CurInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/CurInfoTab")
+		
+		OwnedInfoTab:SetEnable(true)
+		CurInfoTab:SetEnable(false)
+		
+	end
+
+	@EventSender("Entity", "f24e77c0-e4a0-4a8d-8d5c-2ea63602ee24")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local Entity = event.Entity
+		---------------------------------------------------------
+		-- 남은 카드 버튼 클릭 이벤트
+		
+		-- 버튼이 이미 클릭 이미지라면 return
+		if Entity.SpriteGUIRendererComponent.ImageRUID == "8122dd6f67f3d9b4db8a3152172f9063" then
+			return
+		end
+		
+		-- 클릭 버튼 이미지로 변경
+		Entity.SpriteGUIRendererComponent.ImageRUID = "8122dd6f67f3d9b4db8a3152172f9063"
+		
+		-- 남은 카드 버튼 이미지 일반 버튼으로 변경
+		local OwnedButton = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoButton/OwendButton")
+		OwnedButton.SpriteGUIRendererComponent.ImageRUID = "cc3457b8e97b3e14f9d5c39ccdd640bf"
+		
+		local OwnedInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/OwnedInfoTab")
+		local CurInfoTab = _EntityService:GetEntityByPath("/ui/PopupGroup/CardInfoPopup/InfoTab/CurInfoTab")
+		
+		OwnedInfoTab:SetEnable(false)
+		CurInfoTab:SetEnable(true)
+	end
+
+	@EventSender("LocalPlayer")
+	handler HandleCurCardChangeEvent(CurCardChangeEvent event)
+		-- Parameters
+		-- local CardKey = event.CardKey
+		local CardInfo = event.CardInfo
+		-- local CurCardNum = event.CurCardNum
+		---------------------------------------------------------
+		if CardInfo == nil then
+			self:CurCardInfoTabUpdate("")
+		else
+			self:CurCardInfoTabUpdate(CardInfo["Name"])
+		end
+	end
+
+end

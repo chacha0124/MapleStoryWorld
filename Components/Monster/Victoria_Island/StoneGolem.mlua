@@ -1,0 +1,56 @@
+@Component
+script StoneGolem extends Monster
+
+	@ExecSpace("ServerOnly")
+	@EventSender("Self")
+	handler HandleHitEvent(HitEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: HitComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		-- Parameters
+		-- local AttackCenter = event.AttackCenter
+		local AttackerEntity = event.AttackerEntity
+		-- local Damages = event.Damages
+		-- local Extra = event.Extra
+		-- local IsCritical = event.IsCritical
+		local TotalDamage = event.TotalDamage
+		-------------------------------------------------------
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		-------------------------------------------------------
+		-- 데미지 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:GiveDamageCheck(TotalDamage)
+		else
+			self:GetDamageCheck(TotalDamage)
+		end
+		-------------------------------------------------------
+		-- 데미지 반사
+		-- 현재 타겟을 모두 지운 후 공격한 적을 타겟에 포함 & 공격 -> 이전 타겟 복구
+		local originTarget = self.Entity.MonsterAttack.AttackTarget
+		local originDamage = self.Entity.MonsterAttack.Damage
+		self.Entity.MonsterAttack.Damage = math.floor(TotalDamage * 0.2)
+		table.clear(self.Entity.MonsterAttack.AttackTarget)
+		table.insert(self.Entity.MonsterAttack.AttackTarget, AttackerEntity)
+		self.Entity.MonsterAttack:PerformAttack()
+		table.clear(self.Entity.MonsterAttack.AttackTarget)
+		self.Entity.MonsterAttack.AttackTarget = originTarget
+		self.Entity.MonsterAttack.Damage = originDamage
+		-------------------------------------------------------
+		local originalHp = self.Hp
+		self.Hp = self.Hp - TotalDamage
+		
+		if self.Hp > 0 or originalHp <= 0 then
+			return
+		end
+		
+		self:Dead()
+		local timerFunc = function() self:Respawn() end
+		
+		if self.RespawnOn then
+			_TimerService:SetTimerOnce(timerFunc, self.RespawnDelay)
+		end
+	end
+
+end

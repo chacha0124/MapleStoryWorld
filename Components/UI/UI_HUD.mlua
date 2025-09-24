@@ -1,0 +1,145 @@
+@Component
+script UI_HUD extends Component
+
+	property integer stageNum = 0
+
+	@ExecSpace("Client")
+	method void GameStart(table RUID)
+		---------------------------------------------------------------------
+		local mapleInfo = self.Entity:GetChildByName("MapleInfo", true)
+		local rubyInfo = self.Entity:GetChildByName("RubyInfo", true)
+		local mesoInfo = self.Entity:GetChildByName("MesoInfo", true)
+		mapleInfo:SetEnable(false)
+		rubyInfo:SetEnable(false)
+		mesoInfo:SetEnable(true)
+		---------------------------------------------------------------------
+		local bossInfo = self.Entity:GetChildByName("BossInfo")
+		bossInfo:SetEnable(true)
+		
+		-- 보스 이미지를 받고 이를 적용
+		-- 한 변의 최대 사이즈는 80으로 제한
+		for i = 1, #bossInfo.Children - 1 do
+			local bossSprite = bossInfo.Children[i]:GetChildByName("BossSprite").SpriteGUIRendererComponent
+			bossInfo.Children[i]:GetChildByName("ClearSprite"):SetEnable(false)
+			bossSprite.ImageRUID = RUID[i]
+			bossSprite:SetNativeSize()
+		end
+		
+		local allLoaded = false
+		while not allLoaded do
+		    allLoaded = true
+		    for i = 1, #bossInfo.Children do
+		        local bossSprite = bossInfo.Children[i]:GetChildByName("BossSprite").SpriteGUIRendererComponent
+		        local bossTransform = bossInfo.Children[i]:GetChildByName("BossSprite").UITransformComponent
+		        
+		        -- 아직도 4x4라면 로드되지 않은 것. SetNativeSize를 다시 호출.
+		        if bossTransform.RectSize.x == 4 or bossTransform.RectSize.y == 4 then
+		            bossSprite:SetNativeSize()
+		            allLoaded = false
+		        end
+		    end
+		
+		    if not allLoaded then
+		        log("이미지 로딩중...")
+		        wait(0.1) -- 0.1초 후 다시 체크
+		    end
+		end
+		
+		for i = 1, #bossInfo.Children do
+			local bossTransform = bossInfo.Children[i]:GetChildByName("BossSprite").UITransformComponent
+			local originWidth = bossTransform.RectSize.x
+			local originHeight = bossTransform.RectSize.y
+			local maxDimension = math.max(originWidth, originHeight)
+			local scale = 80.0 / maxDimension
+			bossTransform.RectSize = Vector2(originWidth * scale, originHeight * scale)
+		end
+	end
+
+	@ExecSpace("Client")
+	method void StageEnter(integer stageNum)
+		self.stageNum = stageNum
+		
+		local bossInfoSprite = self.Entity:GetChildByName("BossInfo"..tostring(stageNum), true).SpriteGUIRendererComponent
+		
+		bossInfoSprite.Outline = true
+		bossInfoSprite.OutlineColor = Color.green
+		
+		-- 1스테이지가 아니라면 이전 스테이지의 아웃라인 꺼주기
+		if stageNum ~= 1 then
+			local prevBossInfoSprite = self.Entity:GetChildByName("BossInfo"..(stageNum - 1), true).SpriteGUIRendererComponent
+			
+			prevBossInfoSprite.Outline = false
+		end
+	end
+
+	@ExecSpace("Client")
+	method void StageClear(integer stageNum)
+		local bossInfo = self.Entity:GetChildByName("BossInfo"..stageNum, true)
+		bossInfo:GetChildByName("ClearSprite"):SetEnable(true)
+	end
+
+	@ExecSpace("Client")
+	method void GameEnd()
+		---------------------------------------------------------------------
+		local bossInfo = self.Entity:GetChildByName("BossInfo")
+		bossInfo:SetEnable(false)
+		---------------------------------------------------------------------
+		local mapleInfo = self.Entity:GetChildByName("MapleInfo", true)
+		local rubyInfo = self.Entity:GetChildByName("RubyInfo", true)
+		local mesoInfo = self.Entity:GetChildByName("MesoInfo", true)
+		mapleInfo:SetEnable(true)
+		rubyInfo:SetEnable(true)
+		mesoInfo:SetEnable(false)
+	end
+
+	@ExecSpace("Client")
+	method void UpdateCurBossInfo()
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		
+		local CurBossInfo = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/CurBossInfo")
+		CurBossInfo:SetEnable(true)
+		
+		local bossInfo = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/BossInfo"..self.stageNum)
+		local boss = _EntityService:GetEntitiesByTag("BossMonster")
+	end
+
+	@ExecSpace("ClientOnly")
+	method void OnUpdate(number delta)
+		local player = _UserService.LocalPlayer.Player
+		if player == nil then
+			return
+		end
+		
+		local boss = _EntityService:GetEntityByTag("BossMonster")
+		
+		if boss == nil then
+			return
+		end
+		
+		local bossInfo = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/BossInfo"..self.stageNum.."/BossSprite")
+		local hpBar = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/CurBossInfo/HP_bar").SliderComponent
+		local bossSprite = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/CurBossInfo/BossSprite")
+		local bossNameText = _EntityService:GetEntityByPath("/ui/HUDGroup/BossInfo/CurBossInfo/Text_name")
+		
+		bossSprite.SpriteGUIRendererComponent.ImageRUID = bossInfo.SpriteGUIRendererComponent.ImageRUID
+		bossSprite.UITransformComponent.RectSize = Vector2(bossInfo.UITransformComponent.RectSize.x, bossInfo.UITransformComponent.RectSize.y)
+		bossNameText.TextComponent.Text = boss.Monster.MonsterName
+		hpBar.Value = boss.Monster.Hp / boss.Monster.MaxHp
+	end
+
+	@ExecSpace("Client")
+	method void RefreshUI()
+		local mapleValue = _EntityService:GetEntityByPath("/ui/HUDGroup/PlayerInfo/MapleInfo/Value")
+		mapleValue.TextComponent.Text = tostring(_UserService.LocalPlayer.PlayerData.HUD[1])
+		
+		local rubyValue = _EntityService:GetEntityByPath("/ui/HUDGroup/PlayerInfo/RubyInfo/Value")
+		rubyValue.TextComponent.Text = tostring(_UserService.LocalPlayer.PlayerData.HUD[2])
+		
+		local mesoValue = _EntityService:GetEntityByPath("/ui/HUDGroup/PlayerInfo/MesoInfo/Value")
+		mesoValue.TextComponent.Text = tostring(_UserService.LocalPlayer.PlayerData.HUD[3])
+	end
+
+end

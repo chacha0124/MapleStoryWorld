@@ -1,0 +1,47 @@
+@Component
+script PlayerHit extends HitComponent
+
+	@MinValue(0)
+	property number ImmuneCooldown = 1
+
+	@HideFromInspector
+	property number LastHitTime = 0
+
+	method boolean IsHitTarget(string attackInfo)
+		local currentTime = _UtilLogic.ElapsedSeconds
+		if self.LastHitTime + self.ImmuneCooldown < currentTime then
+			self.LastHitTime = _UtilLogic.ElapsedSeconds
+			return true
+		end
+		
+		return false
+	end
+
+	@ExecSpace("Server")
+	method void GetDamageCheck(number amount)
+		self.Entity.GameSetting.GetDamage += amount
+	end
+
+	@EventSender("Self")
+	handler HandleHitEvent(HitEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: HitComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local AttackCenter = event.AttackCenter
+		-- local AttackerEntity = event.AttackerEntity
+		-- local Damages = event.Damages
+		-- local Extra = event.Extra
+		-- local IsCritical = event.IsCritical
+		local TotalDamage = event.TotalDamage
+		---------------------------------------------------------
+		if self:IsClient() then
+			self.Entity.PlayerData:ApplyPlayerHpChange()
+			self:GetDamageCheck(TotalDamage)
+			return
+		end
+	end
+
+end

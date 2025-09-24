@@ -1,0 +1,502 @@
+@Component
+script GameSetting extends Component
+
+	@TargetUserSync
+	property string VillageName = ""
+
+	@TargetUserSync
+	property boolean IsLoadedData = false
+
+	@TargetUserSync
+	property SyncTable<string> AllBoss
+
+	@TargetUserSync
+	property integer CurStageNum = 0
+
+	@TargetUserSync
+	property string CurReward = ""
+
+	@TargetUserSync
+	property number StartTime = 0
+
+	@TargetUserSync
+	property number KillEnemy = 0
+
+	@TargetUserSync
+	property number GiveDamage = 0
+
+	@TargetUserSync
+	property number GetDamage = 0
+
+	@TargetUserSync
+	property integer RewardMaple = 0
+
+	@ExecSpace("Server")
+	method void OnClickVillageEnterButton(string villageName)
+		-- 입장 UI에서 선택한 마을 이름을 넘겨 받음
+		self.VillageName = villageName
+		
+		-- 인스턴스맵으로 가면 데이터가 초기화 되므로 서버에 세팅 저장 후 인스턴스맵에서 로드
+		self:SaveGameSetting(1)
+		self.Entity.PlayerData:SaveData(1)
+		
+		-- 인스턴스룸으로 이동
+		-- 무조건 시작맵으로 이동 후 마을 이름에 따라 포탈 3개 세팅하기
+		_RoomService:MoveUserToInstanceRoom(_RoomService:GetOrCreateInstanceRoom(self.VillageName..tostring(self.Entity.Player.UserId)).InstanceKey, self.Entity.Player.UserId, "시작맵")
+	end
+
+	@ExecSpace("Server")
+	method void GameStart()
+		-- 시작맵에 들어왔을 때 세팅
+		-- 시작 전 저장 한 정보 불러오기
+		self:LoadGameSetting(1)
+		self.Entity.PlayerData:LoadData(1)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- 보스 세팅
+		local bossDataSet = _DataService:GetTable("VillageBossDataSet")
+		local bossData = bossDataSet:FindRow("VillageName", self.VillageName)
+		
+		if bossData:GetItem("BossName1") ~= "" and bossData:GetItem("BossName1") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName1")) end
+		if bossData:GetItem("BossName2") ~= "" and bossData:GetItem("BossName2") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName2")) end
+		if bossData:GetItem("BossName3") ~= "" and bossData:GetItem("BossName3") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName3")) end
+		if bossData:GetItem("BossName4") ~= "" and bossData:GetItem("BossName4") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName4")) end
+		if bossData:GetItem("BossName5") ~= "" and bossData:GetItem("BossName5") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName5")) end
+		if bossData:GetItem("BossName6") ~= "" and bossData:GetItem("BossName6") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName6")) end
+		if bossData:GetItem("BossName7") ~= "" and bossData:GetItem("BossName7") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName7")) end
+		if bossData:GetItem("BossName8") ~= "" and bossData:GetItem("BossName8") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName8")) end
+		if bossData:GetItem("BossName9") ~= "" and bossData:GetItem("BossName9") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName9")) end
+		if bossData:GetItem("BossName10") ~= "" and bossData:GetItem("BossName10") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName10")) end
+		if bossData:GetItem("BossName11") ~= "" and bossData:GetItem("BossName11") ~= nil then table.insert(self.AllBoss, bossData:GetItem("BossName11")) end
+		
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local RUID = {}
+		for i = 1, #self.AllBoss do
+			table.insert(RUID, monsterDataSet:FindRow("Name", self.AllBoss[i]):GetItem("RUID"))
+		end
+		self:SetBossImage(RUID)
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- TODO
+		-- 시작 맵 포탈 세팅 필요
+		self:PortalSetting()
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- TODO
+		-- 게임 시작 전 로비에서 고른 아이템들 적용
+		-- 메소 초기화
+		self.Entity.PlayerData:ConsumeMeso(self.Entity.PlayerData.HUD[3])
+		log("게임 시작")
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- 시간 체크
+		self.StartTime = _UtilLogic.ElapsedSeconds
+		-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+		-- 패시브 스킬 세팅
+		self.Entity.PlayerData:ApplyGameStartPassiveSkill()
+	end
+
+	@ExecSpace("Server")
+	method void PortalSetting()
+		local shopNPC = self.Entity.Parent:GetChildComponentsByTypeName("NPC_Shop")
+		local signNPC = self.Entity.Parent:GetChildComponentsByTypeName("NPC_Sign")
+		local shopItem = self.Entity.Parent:GetChildComponentsByTypeName("Item_ShopItem")
+		
+		if #shopNPC > 0 then
+			for _, npc in ipairs(shopNPC) do
+				npc.Entity:SetEnable(false)
+			end
+		end
+		
+		if #signNPC > 0 then
+			for _, npc in ipairs(signNPC) do
+				npc.Entity:SetEnable(false)
+			end
+		end
+		
+		if #shopItem > 0 then
+			for _, item in ipairs(shopItem) do
+				item.Entity.Item_ShopItem:SetEnableFalse()
+			end
+		end
+		
+		-- TODO
+		-- 일단은 기본 맵만 넣음
+		-- 상점이나 특수맵은 이후 추가하기
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.AllBoss[self.CurStageNum + 1])
+		
+		local portals = self.Entity.Parent:GetChildComponentsByTypeName("Portal_VillageToVillage")
+		
+		local function tableFind(tbl, value)
+		    for index, v in ipairs(tbl) do
+		        if v == value then
+		            return true
+		        end
+		    end
+		    return false
+		end
+		
+		-- 보상 목록
+		local rewardTypes = { "스킬", "몬스터", "능력치", "메이플", "메소" }
+		math.randomseed(os.time())
+		-- 랜덤으로 3개의 보상을 뽑기 (중복 제거)
+		local selectedRewards = {}
+		while #selectedRewards < 3 do
+		    local randomIndex = math.random(1, #rewardTypes)
+		    local reward = rewardTypes[randomIndex]
+		    if not tableFind(selectedRewards, reward) then
+		        table.insert(selectedRewards, reward)
+		    end
+		end
+		
+		-- 포탈에 보상 세팅
+		for i, portal in ipairs(portals) do
+			portal.Entity:SetEnable(true)
+		    portal.Entity.Portal_VillageToVillage:Init(monsterData:GetItem("SpawnMap"), selectedRewards[i], self.CurStageNum + 1)
+		end
+		
+		--portals[1].Entity.Portal_VillageToVillage:Init(monsterData:GetItem("SpawnMap"), "스킬", self.CurStageNum + 1)
+		--portals[2].Entity.Portal_VillageToVillage:Init(monsterData:GetItem("SpawnMap"), "몬스터", self.CurStageNum + 1)
+		--portals[3].Entity.Portal_VillageToVillage:Init(monsterData:GetItem("SpawnMap"), "능력치", self.CurStageNum + 1)
+	end
+
+	@ExecSpace("Server")
+	method void StageEnter(string reward)
+		self.CurReward = reward
+		self.CurStageNum += 1
+		
+		-- 1스테이지 일 때 카드 세팅
+		if self.CurStageNum == 1 then
+			self.Entity.PlayerCard:GameStart()
+			self.Entity.PlayerStat:GameStart()
+		end
+		
+		-- 스테이지 입장 시 몬스터 부활 횟수 초기화
+		self.Entity.PlayerData.MonsterResurrectionCount = 0
+		
+		self:BossMonsterSpawn(self.AllBoss[self.CurStageNum])
+	end
+
+	@ExecSpace("Server")
+	method void StageClear()
+		-- 보스를 잡았을 때 스테이지 클리어 처리
+		-------------------------------------------------------------------------------
+		-- 맵에 있는 몬스터들 파괴
+		self:AllMonsterDestroy()
+		-------------------------------------------------------------------------------
+		-- 마나 리젠 멈추기
+		self.Entity.Player.CanMpRegen = false
+		-------------------------------------------------------------------------------
+		-- 카드 UI 숨기기
+		self.Entity.PlayerCard:CardPopupUIEnable(false)
+		-------------------------------------------------------------------------------
+		-- 마지막 보스라면 던전 클리어 처리
+		-- TODO
+		-- 상점 등 특수 맵이 추가 된다면 스테이지랑 보스 마릿수랑 동일하지 않게 됨 수정 필요
+		if self.CurStageNum == #self.AllBoss then
+			self:TrackGameResults()
+			self:ResetGameSetting(1)
+			self:ShowGameResult(true)
+		elseif self.CurStageNum == 5 or self.CurStageNum == 10 then
+			self:ShowShop()
+		else
+			self:PortalSetting()
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void BossMonsterSpawn(string bossName)
+		log(bossName.." 소환")
+		
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", bossName)
+		local spawnPosition = Vector3(15, self.Entity.TransformComponent.Position.y + 0.5, 0)
+		local spawnMonster = _SpawnService:SpawnByModelId(monsterData:GetItem("ModelID"), bossName, spawnPosition, self.Entity.Parent:GetChildByName("Monsters"))
+		spawnMonster.Monster:Init(bossName, self.CurReward)
+	end
+
+	@ExecSpace("Server")
+	method void SaveGameSetting(number tryCount)
+		--[[
+		** 플레이 데이터를 DB에 저장하는 함수입니다.
+		]]--
+		--------------------------------------------------------------------------
+		--------------------------------------------------------------------------
+		-- 저장할 DB의 이름입니다.
+		local saveKey = self.Entity.PlayerComponent.UserId.."_PlayerData"
+		local playerDB = _DataStorageService:GetGlobalDataStorage(saveKey)
+		--------------------------------------------------------------------------
+		-- 저장할 데이터들을 string 형태로 가공하고, (Key/Value)로 묶습니다.
+		local storageSet = {}
+		storageSet["VillageName"] = self.VillageName
+		--------------------------------------------------------------------------
+		-- DB에 저장합니다. 
+		local callback = function(errorCode, successKeys)
+			if errorCode == 0 then
+				log("DB Save Sucess")
+				
+			else
+				log("DB Save Error" .. tostring(errorCode))
+				
+				if tryCount > 5 then
+					log("5회 이상 재시도했으나 저장에 실패함")
+					_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+				else 
+					log("재시도합니다...", tryCount+1)
+					self:SaveGameSetting(tryCount+1)
+				end
+			end
+		end
+		
+		playerDB:BatchSetAsync(storageSet, callback)
+		--------------------------------------------------------------------------
+	end
+
+	@ExecSpace("Server")
+	method void LoadGameSetting(number tryCount)
+		--[[
+		** DB에 저장된 데이터를 로드하고 반영하는 함수입니다. 과정은 다음과 같습니다.
+		(1) '전체 데이터'를 불러옵니다.
+		(2) 전체 데이터는 여러 페이지로 구성된 책에 비유할 수 있습니다. 각 페이지에는 페이지 이름(key)과 내용(value)을 기록하고, 반드시 한 쌍으로 기록됩니다.
+		(3) 한 페이지씩 스캔합니다. 페이지의 이름(key)이 내가 원하는 이름이면 그 페이지의 내용을 가져옵니다.
+		(4) 가져온 내용(value)를 필요한 데이터 형태로 변경합니다. (table<number>, number 등)
+		(5) 각각을 적절한 프로퍼티에 반영합니다.
+		
+		** 예시 : '내 캐릭터의 장비 보유 정보를 불러온다'
+		(1) 전체 데이터 로드
+		(2) '장비 정보'를 저장하고 있는 페이지를 찾아옵니다. (key == "Equipments")
+		(3) 해당 페이지에 적힌 value를 가져옵니다.
+		(4) 장비 보유 정보는 table<number> 형태로 저장하고 있으므로, _UtilLogic:StringToTable(value)를 사용해 불러온 value를 table<number>형태로 변경합니다.
+		(5) 변경한 값을 실제 플레이 중인 캐릭터에 반영합니다. (for i=1~#table, self.Equipments[i] = value[i])
+		
+		]]--
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- 데이터를 불러올 DB 이름 : (유저아이디)_PlayerData
+		local saveKey = self.Entity.PlayerComponent.UserId.."_PlayerData"
+		local playerDB = _DataStorageService:GetGlobalDataStorage(saveKey)
+		------------------------------------------------------------------------------
+		-- 데이터는 페이지(key + data) 형식으로 저장/불러오기됩니다.
+		-- 불러올 페이지들의 key을 storageSet={ }에 묶고, value들은 local변수 형태로 기록하기 위해 미리 선언해둡니다.
+		local storageSet = {
+			"VillageName"
+			-- [확장] 여기에 저장하고 싶은 데이터 키들을 더 넣어주세요.
+		}
+		
+		local villageNameStr = ""
+		-- [확장] 여기에 저장하고 싶은 데이터의 로컬변수들을 선언해주세요.
+		
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (1) 데이터 전체를 로드합니다.
+		local errorCode, itemPages = playerDB:BatchGetAndWait(storageSet)
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (2.1) 에러가 발생한 경우, 최대 5회까지 재시도합니다. 실패한 경우 유저를 강퇴합니다.
+		------------------------------------------------------------------------------
+		if errorCode ~= 0 then
+			log("DB 로드 중 에러 발생 : code-"..tostring(errorCode))
+			
+			if tryCount > 5 then
+				_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+			else
+				self:LoadGameSetting(tryCount+1)
+			end
+		------------------------------------------------------------------------------
+		------------------------------------------------------------------------------
+		-- (2.2) 정상적으로 로드된 경우, 로드한 데이터를 분류하고 엔티티에 반영합니다.
+		------------------------------------------------------------------------------
+		else 
+		
+			while true do
+				-- (2.2.1) 현재 페이지를 가져옵니다.
+				local currentPage = itemPages:GetCurrentPageDatas() -- GetCurrentPageDatas()로 현재 페이지의 목록을 가져올 수 있습니다.
+				
+				-- (2.2.2) 현재 페이지의 key정보에 따라 로드한 데이터(string)를 로컬변수에 저장합니다.
+				for _, currentStorage in pairs(currentPage) do
+					if currentStorage.KeyInfo.Key == "VillageName" then
+						villageNameStr = currentStorage.Value
+					end
+				end
+				
+				-- (2.2.3) 마지막 페이지였다면, DB 로드를 종료합니다. (3) 과정으로 넘어갑니다.
+				if itemPages.IsLastPage == true then
+					break
+				end
+				
+				-- (2.2.4) (아니었다면) 다음 페이지로 이동합니다.
+				itemPages:MoveToNextPageAndWait()
+			end
+			
+			self.IsLoadedData = true
+			
+			------------------------------------------------------------------------------
+			------------------------------------------------------------------------------
+			-- (3) 가져온 데이터를 검증하고, 엔티티에 반영합니다.
+			-- 가져온 데이터가 유효하지 않은 경우 (isvalid(data) == nil), 저장된 데이터가 없는 것이므로 최초 값을 넣습니다.
+			-- 가져온 데이터가 있는 경우, 그에 맞춰 값을 반영합니다.
+			-- 단, 가져온 데이터는 string 형태이므로 table 또는 number 형태로 변경해서 적용해야 합니다.
+			------------------------------------------------------------------------------
+			-- (3.1) 입장 마을 이름 데이터를 검증/반영
+			if isvalid(villageNameStr) == false then
+				-- 입장 마을 이름 데이터가 유효하지 않다면 게임 시작 불가, 유저 추방
+				_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+			else
+				log("마을 이름 로드 결과 : "..villageNameStr)
+				self.VillageName = villageNameStr
+				
+				--local VillageDataSet = _DataService:GetTable("VillageDataSet")
+				--local Village = VillageDataSet:FindRow("VillageName", villageNameStr)
+			end
+		end
+		------------------------------------------------------------------------------
+		-- (4) 불러온 데이터들을 클라이언트와 동기화합니다. (table 형태인 데이터만 해당)
+	end
+
+	@ExecSpace("Server")
+	method void ResetGameSetting(number tryCount)
+		local saveKey = self.Entity.PlayerComponent.UserId.."_PlayerData"
+		local playerDB = _DataStorageService:GetGlobalDataStorage(saveKey)
+		------------------------------------------------------------------------------
+		local deleteKeys = {}
+		-- 리셋 시 삭제할 키 추가
+		table.insert(deleteKeys, "VilligeName")
+		local errorCode, itemPages = playerDB:BatchDeleteAndWait(deleteKeys)
+		
+		if errorCode ~= 0 then
+			log("DB 로드 중 에러 발생 : code-"..tostring(errorCode))
+			
+			if tryCount > 5 then
+				_UserService:KickUser(self.Entity.OwnerId, KickReason.ETC)
+			else
+				self:ResetGameSetting(tryCount+1)
+			end
+		end
+	end
+
+	@ExecSpace("Client")
+	method void SetBossImage(table RUID)
+		local HUD = _EntityService:GetEntityByPath("/ui/HUDGroup")
+		HUD.UI_HUD:GameStart(RUID)
+	end
+
+	@ExecSpace("Server")
+	method void TrackGameResults()
+		-- TODO
+		-- 게임이 끝난 후 플레이어가 클리어 한 맵, 사용한 카드, 강화 등을 기록하여 밸런스 패치에 참고하기
+		
+		-- 게임이 끝난 후 플레이어가 클리어 한 맵의 클리어 횟수 올려주기
+		-- 최단 기록이라면 기록 교체
+		local player = self.Entity.PlayerData
+		local villageIndex = ({
+			["빅토리아 아일랜드"] = 1,
+			["엘나스 산맥"] = 2,
+			["니할 사막"] = 3,
+			["미나르 숲"] = 4,
+			["아쿠아 로드"] = 5,
+			["루더스 호수"] = 6,
+			["무릉도원"] = 7,
+			["시간의 신전"] = 8
+		})[self.VillageName]
+		
+		if villageIndex then
+		    player.VillageClearCount[villageIndex] += 1
+		    player.VillageClearMinTime[villageIndex] = math.min(player.VillageClearMinTime[villageIndex], _UtilLogic.ElapsedSeconds - self.StartTime)
+		end
+	end
+
+	@ExecSpace("Client")
+	method void ShowGameResult(boolean IsWin)
+		-------------------------------------------------------------------------------
+		-- 모든 몬스터 파괴
+		self:AllMonsterDestroy()
+		-------------------------------------------------------------------------------
+		-- 마나 리젠 멈추기
+		self.Entity.Player.CanMpRegen = false
+		-------------------------------------------------------------------------------
+		-- 스테이지에 따른 메이플 주기
+		local rewardMaple = 0
+		
+		for i = 1, self.CurStageNum do
+			rewardMaple += 10 * i
+		end
+		
+		if IsWin == false then
+			rewardMaple -= 10 * self.CurStageNum
+		end
+		
+		self.Entity.PlayerData:GetMaple(rewardMaple)
+		self.RewardMaple += rewardMaple
+		-------------------------------------------------------------------------------
+		-- 게임 종료 팝업 띄우기
+		local gameResultUI = _EntityService:GetEntityByPath("/ui/PopupGroup/GameResultPopup")
+		gameResultUI:SetEnable(true)
+		
+		-- 게임 저장
+		self.Entity.PlayerData:SaveData(1)
+		
+		if IsWin then
+			gameResultUI.UI_GameResultPopup:RefreshUI(self.StartTime, _UserService.LocalPlayer.NameTagComponent.Name, tostring(self.KillEnemy), tostring(self.GiveDamage), tostring(self.GetDamage), self.RewardMaple)
+		else
+			gameResultUI.UI_GameResultPopup:RefreshUI(self.StartTime, self.AllBoss[self.CurStageNum], tostring(self.KillEnemy), tostring(self.GiveDamage), tostring(self.GetDamage), self.RewardMaple)
+		end
+	end
+
+	@ExecSpace("ClientOnly")
+	method void KillEnemyCheck()
+		self.KillEnemy += 1
+	end
+
+	@ExecSpace("ClientOnly")
+	method void GiveDamageCheck(number amount)
+		self.GiveDamage += amount
+	end
+
+	@ExecSpace("ClientOnly")
+	method void GetDamageCheck(number amount)
+		self.GetDamage += amount
+	end
+
+	@ExecSpace("Server")
+	method void GoRoby()
+		_RoomService:MoveUsersToStaticRoom({self.Entity.Player.UserId}, "로비")
+		
+		-- 데이터 로드
+		self.Entity.PlayerData:LoadData(1)
+	end
+
+	@ExecSpace("Server")
+	method void AllMonsterDestroy()
+		-- 맵에 있는 몬스터들 파괴
+		local Monsters = self.Entity.Parent:GetChildByName("Monsters")
+		
+		for _, child in ipairs(Monsters.Children) do
+			if child then
+				if child.TagComponent.Tags:Contains("BossMonster") then
+					_TimerService:ClearTimer(child.Monster.TimerID)
+				end
+				child:Destroy()
+			end
+		end
+	end
+
+	@ExecSpace("Server")
+	method void AllItemsDestroy()
+		-- 맵에 있는 아이템들 파괴
+		local Items = self.Entity.Parent:GetChildByName("Items")
+		
+		for _, child in ipairs(Items.Children) do
+			if child then
+				child:Destroy()
+			end
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ShowShop()
+		local shopNPC = self.Entity.Parent:GetChildComponentsByTypeName("NPC_Shop")
+		local signNPC = self.Entity.Parent:GetChildComponentsByTypeName("NPC_Sign")
+		
+		shopNPC[1].Entity:SetEnable(true)
+		signNPC[1].Entity:SetEnable(true)
+		shopNPC[1].Entity.NPC_Shop:Init()
+	end
+
+end

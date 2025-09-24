@@ -1,0 +1,46 @@
+@Component
+script MonsterHit extends HitComponent
+
+	property number ImmuneCooldown = 0
+
+	property number LastHitTime = 0
+
+	method boolean IsHitTarget(string attackInfo)
+		local attackEntity = _EntityService:GetEntity(attackInfo)
+		
+		-- 공격자가 암흑 상태라면
+		if attackEntity.StatusEffect.IsDarkness == true then
+			local rand = _UtilLogic:RandomIntegerRange(1, 100)
+			-- 90% 확률로 회피
+			if rand < 90 then
+				_DamageSkinService:PlayTextDamage(self.Entity, _EntityService:GetEntity(attackInfo).DamageSkinSettingComponent.DamageSkinId.DataId, DamageSkinTextType.Miss, DamageSkinTweenType.Default, Vector2.zero, Vector2.one, 1 )
+				return false
+			end
+		end
+		
+		-- 적 몬스터라면 베이스 히트 타겟
+		if self.Entity.Monster.Type == "NormalMonster" or self.Entity.Monster.Type == "BossMonster" then
+			return __base:IsHitTarget(attackInfo)
+		-- 플레이어 몬스터라면
+		elseif self.Entity.Monster.Type == "PlayerMonster" then
+			-- 플레이어 스탯 참고하여 회피 적용
+			local playerStat = self.Entity.Parent.Parent:GetChildComponentsByTypeName("PlayerStat")
+			local rand = _UtilLogic:RandomIntegerRange(1, 100)
+		
+			if rand < playerStat[1].Entity.PlayerStat.AdditionalMonsterAvoid then
+				_DamageSkinService:PlayTextDamage(self.Entity, attackEntity.DamageSkinSettingComponent.DamageSkinId.DataId, DamageSkinTextType.Miss, DamageSkinTweenType.Default, Vector2.zero, Vector2.one, 1 )
+				return false
+			end
+			return true
+		end
+	end
+
+	method void OnHit(Entity attacker, integer damage, boolean isCritical, string attackInfo, int32 hitCount)
+		if self.Entity.StateComponent.CurrentStateName == "ATTACK" then
+			self.Entity.Monster:ApplyDamage(attacker, damage, isCritical, attackInfo, hitCount)
+		else
+			__base:OnHit(attacker,damage,isCritical,attackInfo,hitCount)
+		end
+	end
+
+end

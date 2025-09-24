@@ -1,0 +1,113 @@
+@Component
+script UI_VillageEnterPopup extends Component
+
+	property string VillageName = ""
+
+	property integer CurVillageNum = 0
+
+	property table VillageNameTable = {}
+
+	property table VillageIconTable = {}
+
+	property TextComponent VillageNameText = "89d02b1f-1390-4fed-a801-d05a7a4ee0b8"
+
+	property SpriteGUIRendererComponent VillageIcon = "7250e54a-1aae-459f-accd-1950c6d7bf43"
+
+	@ExecSpace("ClientOnly")
+	method void OnBeginPlay()
+		-- 첫 시작 시 입장 마을은 빅토리아 아일랜드
+		--self.VillageName = "빅토리아 아일랜드"
+		self.CurVillageNum = 1
+		
+		table.insert(self.VillageNameTable, "빅토리아 아일랜드")
+		table.insert(self.VillageNameTable, "엘나스 산맥")
+		
+		table.insert(self.VillageIconTable, "b7441b8986e84c719519e6d3b76ef068")
+		table.insert(self.VillageIconTable, "b7441b8986e84c719519e6d3b76ef068")
+		
+		self:RefreshUI()
+	end
+
+	@ExecSpace("ClientOnly")
+	method void RefreshUI()
+		self.VillageName = self.VillageNameTable[self.CurVillageNum]
+		
+		self.VillageNameText.Text = self.VillageName
+	end
+
+	@EventSender("Entity", "f1c3af01-737c-499c-924e-4dd16d4417ed")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+		-- 닫기 버튼 클릭 이벤트
+		
+		self.Entity:SetEnable(false)
+	end
+
+	@EventSender("Entity", "6d70fc36-6960-40c3-abdc-4f742c652fea")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+		-- 왼쪽 버튼 클릭 이벤트
+		if self.CurVillageNum == 1 then
+			return
+		end
+		
+		self.CurVillageNum -= 1
+		
+		self:RefreshUI()
+	end
+
+	@EventSender("Entity", "28647450-8439-4752-9281-12cc80a43941")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+		-- 오른쪽 버튼 클릭 이벤트
+		if self.CurVillageNum == #self.VillageNameTable then
+			return
+		end
+		
+		self.CurVillageNum += 1
+		
+		self:RefreshUI()
+	end
+
+	@EventSender("Entity", "9e46b7c7-90ea-402c-9fbd-cb95cff78ace")
+	handler HandleButtonClickEvent4(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+		-- 입장 버튼 클릭 이벤트
+		_UserService.LocalPlayer.GameSetting:OnClickVillageEnterButton(self.VillageName)
+		
+		self.Entity:SetEnable(false)
+	end
+
+end

@@ -1,0 +1,273 @@
+@Component
+script MonsterAttack extends AttackComponent
+
+	@Sync
+	property TransformComponent Transform = nil
+
+	@Sync
+	property number AttackInterval = 1
+
+	property any Simulator = nil
+
+	@Sync
+	property number FindTargetInterval = 0.3
+
+	@Sync
+	property number FindTargetRange = 0.5
+
+	property table AttackTarget = {}
+
+	@Sync
+	property number Damage = 0
+
+	@Sync
+	property Vector2 SpriteSize = Vector2(0,0)
+
+	@Sync
+	property Vector2 PositionOffset = Vector2(0,0)
+
+	property any Shape = nil
+
+	@Sync
+	property boolean IsMonster = false
+
+	@Sync
+	property number MaxTargetNum = 0
+
+	@ExecSpace("ServerOnly")
+	method void Init()
+		self.Simulator = _CollisionService:GetSimulator(self.Entity)
+		self.Transform = self.Entity.TransformComponent
+		
+		self.IsMonster = self.Entity.TagComponent.Tags:Contains("NormalMonster") or self.Entity.TagComponent.Tags:Contains("BossMonster")
+		--------------------------------------------------------------------------------------------------------------------------------------
+		
+		-- 지속적인 탐지를 위한 타이머 설정
+		_TimerService:SetTimerRepeat(function()
+			-- Freeze 상태라면 탐지 불가
+			if self.Entity.StatusEffect.IsFreeze then
+				return
+			end
+			self:FindTarget()
+		end, self.FindTargetInterval)
+		
+		-- 탐지 된 적이 있다면 공격
+		_TimerService:SetTimerRepeat(function()
+			-- Freeze 상태라면 공격 불가
+			if self.Entity.StatusEffect.IsFreeze then
+				return
+			end
+			-- 탐지 된 적이 없다면 return
+			if #self.AttackTarget == 0 then
+				return
+			end
+			self:TargetAttack()
+		end, self.AttackInterval)
+		
+		self.Shape = BoxShape(Vector2.zero, Vector2.one, 0)
+		
+		-- sprite 사이즈를 가져와 공격 영역으로 사용한다
+		_ResourceService:PreloadAsync({self.Entity.SpriteRendererComponent.SpriteRUID}, function()
+			local clip = _ResourceService:LoadAnimationClipAndWait(self.Entity.SpriteRendererComponent.SpriteRUID)
+			local firstFrameSprite = clip.Frames[1].FrameSprite
+			local firstSpriteSizeInPixel = Vector2(firstFrameSprite.Width, firstFrameSprite.Height)
+			local ppu = firstFrameSprite.PixelPerUnit
+		
+			self.SpriteSize = firstSpriteSizeInPixel / ppu
+			self.PositionOffset = (firstSpriteSizeInPixel / 2 - firstFrameSprite.PivotPixel:ToVector2()) / ppu
+		end)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void FindTarget()
+		if not self.Simulator then
+			log("Simulator를 가져올 수 없습니다.")
+			return
+		end
+		
+		local movement = self.Entity.MovementComponent
+		local rigid = self.Entity.RigidbodyComponent
+		local overlaps = self.Simulator:OverlapCircleAll("HitBox", self.Transform.WorldPosition:ToVector2(), self.FindTargetRange)
+		table.clear(self.AttackTarget)
+		
+		-- 탐지 된 적이 없다면 움직임
+		-- 타겟 nil
+		if #overlaps == 1 then
+			movement.Enable = true
+			rigid.Enable = true
+			return
+		end
+		
+		-- 탐지 된 적이 있다면 타겟으로 설정
+		-- 움직임 멈춤
+		-- 해당 적 공격
+		local findAttackTarget = false
+		for i = 1, #overlaps do
+			-- 자기 자신은 제외
+			if overlaps[i].Entity == self.Entity then
+				continue
+			end
+			
+			-- 최대 타겟 수를 넘었다면 끝내기
+			if #self.AttackTarget >= self.MaxTargetNum then
+				break
+			end
+			
+			-- 자신의 태그가 Monster or BossMonster라면 Player or PlayerMonster를 타겟으로 삼아야 함
+			if self.IsMonster then
+				if overlaps[i].Entity.TagComponent.Tags:Contains("Player") or
+				   overlaps[i].Entity.TagComponent.Tags:Contains("PlayerMonster") or
+				   overlaps[i].Entity.TagComponent.Tags:Contains("Tower") then
+					table.insert(self.AttackTarget, overlaps[i].Entity)
+					movement.Enable = false
+					rigid.Enable = false
+					findAttackTarget = true
+				end
+			else
+				if overlaps[i].Entity.TagComponent.Tags:Contains("NormalMonster") or
+				   overlaps[i].Entity.TagComponent.Tags:Contains("BossMonster") then
+					table.insert(self.AttackTarget, overlaps[i].Entity)
+					movement.Enable = false
+					rigid.Enable = false
+					findAttackTarget = true
+				end
+			end
+		end
+		
+		if findAttackTarget == false then
+			table.clear(self.AttackTarget)
+			movement.Enable = true
+			rigid.Enable = true
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void TargetAttack()
+		if self.AttackTarget[1] == nil then
+			return
+		end
+		
+		local originPos = self.Transform.Position
+		
+		self:ChargeToTarget(function()
+			-- 공격 수행
+			self:PerformAttack()
+		
+			-- 복귀
+			self:ReturnToOriginal(originPos)
+		end)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void ChargeToTarget(any onComplete)
+		if self.AttackTarget[1] == nil then
+			return
+		end
+		
+		-- 근접 몬스터의 ATTACK 모션이 없는 경우 공격
+		local startPosition = self.Transform.Position
+		local targetPosition = self.AttackTarget[1].TransformComponent.Position
+		local elapsed = 0
+		local timerID
+		timerID = _TimerService:SetTimerRepeat(function()
+			elapsed = elapsed + 0.02
+			local chargeDuration = 0.1 -- 돌진 시간
+			local t = math.min(elapsed / chargeDuration, 1) -- 그래프 진행 비율 (0~1)
+		
+			-- 그래프 적용 (Ease-out)
+			local progress = t * t * (3 - 2 * t) -- SmootherStep 그래프
+			local currentPosition = startPosition + (targetPosition - startPosition) * progress
+			
+			-- 현재 위치에서 이동할 거리 계산
+			local currentPositionDelta = currentPosition - self.Transform.Position
+			
+			-- Translate를 사용하여 위치 변경
+			self.Transform:Translate(currentPositionDelta.x, currentPositionDelta.y)
+		
+			-- 완료 시 콜백 호출
+			if t >= 1 then
+				_TimerService:ClearTimer(timerID)
+				if onComplete then
+					onComplete()
+				end
+			end
+		end, 0.02) -- 20ms 간격으로 업데이트
+	end
+
+	@ExecSpace("ServerOnly")
+	method void PerformAttack()
+		self.Shape = BoxShape(Vector2.zero, Vector2.one, 0)
+		
+		local worldPosition = self.Transform.WorldPosition
+		local scaleX = self.Transform.Scale.x
+		local scaleY = self.Transform.Scale.y
+		local radian = math.rad(self.Transform.ZRotation)
+		local offsetX = math.cos(radian) * self.PositionOffset.x * scaleX - math.sin(radian) * self.PositionOffset.y * scaleY
+		local offsetY = math.sin(radian) * self.PositionOffset.x * scaleX + math.cos(radian) * self.PositionOffset.y * scaleY
+		self.Shape.Size = Vector2(self.SpriteSize.x * math.abs(scaleX) * 50, self.SpriteSize.y * math.abs(scaleY) * 50)
+		self.Shape.Position = Vector2(worldPosition.x + offsetX, worldPosition.y + offsetY)
+		self.Shape.Angle = self.Transform.ZRotation
+		
+		self:AttackFast(self.Shape, self.Entity.Id)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void ReturnToOriginal(Vector3 originPos)
+		local startPosition = self.Entity.TransformComponent.Position
+		local elapsed = 0
+		local timerID
+		timerID = _TimerService:SetTimerRepeat(function()
+			elapsed = elapsed + 0.02
+			local returnDuration = 0.1
+			local t = math.min(elapsed / returnDuration, 1)
+		
+			-- 그래프 적용 (Ease-in)
+			local progress = t * t -- Quadratic Ease-in
+			local currentPosition = startPosition + (originPos - startPosition) * progress
+		
+			-- 현재 위치에서 이동할 거리 계산
+			local currentPositionDelta = currentPosition - self.Transform.Position
+			
+			-- Translate를 사용하여 위치 변경
+			self.Transform:Translate(currentPositionDelta.x, currentPositionDelta.y)
+		
+			if t >= 1 then
+				_TimerService:ClearTimer(timerID)
+			end
+		end, 0.02)
+	end
+
+	method integer CalcDamage(Entity attacker, Entity defender, string attackInfo)
+		-- 몬스터의 공격력을 그대로 주기
+		-- TODO
+		-- 이후 방어력이나 다른 계산식이 생긴다면 추가
+		local player = _EntityService:GetEntityByTag("Player")
+		local bossRate = player.PlayerStat.AdditionalBossMonsterDamageRate
+		local normalRate = player.PlayerStat.AdditionalNormalMonsterDamageRate
+		local rate = player.PlayerStat.AdditionalDamageRate
+		
+		if self.Entity.Monster.Type == "PlayerMonster" then
+			if defender.Monster.Type == "BossMonster" then
+				return math.floor(self.Damage * (1 + (bossRate + rate) / 100) + 0.5)
+			elseif defender.Monster.Type == "NormalMonster" then
+				return math.floor(self.Damage * (1 + (normalRate + rate) / 100) + 0.5)
+			end
+		end
+		
+		return self.Damage
+		
+		--return __base:CalcDamage(attacker,defender,attackInfo)
+	end
+
+	method boolean IsAttackTarget(Entity defender, string attackInfo)
+		-- defender가 FindTarget()에서 찾은 AttackTarget에 포함 된다면 공격
+		for _, value in pairs(self.AttackTarget) do
+			if value == defender then
+				return __base:IsAttackTarget(defender, attackInfo)
+			end
+		end
+		
+		return false
+	end
+
+end

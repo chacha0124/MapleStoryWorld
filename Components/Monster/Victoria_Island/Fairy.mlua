@@ -1,0 +1,72 @@
+@Component
+script Fairy extends Monster
+
+	@ExecSpace("ServerOnly")
+	method void Dead()
+		self.IsDead = true
+		
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		-----------------------------------------------------------------------------
+		-- 상태 전환
+		local stateComponent = self.Entity.StateComponent
+		if stateComponent then
+			stateComponent:ChangeState("DEAD")
+			log("monster change state to DEAD")
+		end
+		-----------------------------------------------------------------------------
+		-- 처치 적 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:KillEnemyCheck()
+		end
+		-----------------------------------------------------------------------------
+		-- 메소 드랍
+		--[[
+		local itemDataSet = _DataService:GetTable("Item")
+		local dropMesoRange = _UtilLogic:Split(monsterData:GetItem("DropMeso"), ",")
+		local dropMeso = _UtilLogic:RandomIntegerRange(tonumber(dropMesoRange[1]), tonumber(dropMesoRange[2]))
+		
+		-- TOOD
+		-- 앞으로의 메소량에 따라 적절히 분배
+		-- 프로토 타입에는 메소 없음
+		local modelID
+		if dropMeso < 10 then
+			modelID = itemDataSet:FindRow("Name", "동메소"):GetItem("ModelID")
+		elseif dropMeso < 20 then
+			modelID = itemDataSet:FindRow("Name", "은메소"):GetItem("ModelID")
+		elseif dropMeso < 30 then
+			modelID = itemDataSet:FindRow("Name", "금메소"):GetItem("ModelID")
+		elseif dropMeso < 50 then
+			modelID = itemDataSet:FindRow("Name", "메소다발"):GetItem("ModelID")
+		elseif dropMeso < 100 then
+			modelID = itemDataSet:FindRow("Name", "메소주머니"):GetItem("ModelID")
+		end
+		
+		_SpawnService:SpawnByModelId(modelID, "Meso", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent)
+		]]--
+		-----------------------------------------------------------------------------
+		-- 페어리 처치 시 플레이어 Mp 회복
+		self:RecoverMpOnMonsterDead()
+		-----------------------------------------------------------------------------
+		-- 몬스터 파괴
+		local delayHide = function()
+			self.Entity:SetVisible(false)
+			self.Entity:SetEnable(false)
+			
+			if self.RespawnOn == false then
+				self.Entity:Destroy()
+			end
+		end
+		
+		_TimerService:SetTimerOnce(delayHide, self.DestroyDelay)
+	end
+
+	@ExecSpace("Client")
+	method void RecoverMpOnMonsterDead()
+		-- TODO
+		-- 매직 넘버 3 사용 중
+		-- 카드 강화 업데이트 시 수정 필요
+		_UserService.LocalPlayer.Player:RecoverMp(3)
+	end
+
+end

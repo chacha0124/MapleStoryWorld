@@ -1,0 +1,46 @@
+@Component
+script Item_Maple extends NPCInteractionComponent
+
+	property integer MapleValue = 0
+
+	@ExecSpace("Client")
+	method void Init(integer mapleValue)
+		self.MapleValue = mapleValue
+		
+		local guideEntity = self.Entity:GetChildByName("Guide_Key")
+		guideEntity:GetChildByName("UIText").TextComponent.Text = tostring(mapleValue).." ".._LocalizationService:GetText("메이플")
+		
+		self.GuideEntity = guideEntity
+		self.GuideEntity.Enable = false
+	end
+
+	@ExecSpace("Server")
+	method void Destroy()
+		self.Entity:Destroy()
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: InteractionComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		if self.InteractionSoundRUID ~= "" then
+			_SoundService:PlaySound(self.InteractionSoundRUID, 1)
+		end
+		
+		_UserService.LocalPlayer.PlayerData:GetMaple(self.MapleValue)
+		_UserService.LocalPlayer.GameSetting.RewardMaple += self.MapleValue
+		
+		self:Destroy()
+	end
+
+end

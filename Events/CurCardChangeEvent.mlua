@@ -1,0 +1,10 @@
+@Event
+script CurCardChangeEvent extends EventType
+
+	property string CardKey = ""
+
+	property any CardInfo = nil
+
+	property string CurCardNum = ""
+
+end

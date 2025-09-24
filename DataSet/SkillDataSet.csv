@@ -1,0 +1,7 @@
+﻿Name,Type,Cost,Damage,StatusName,StatusTime,CastingEffectRUID,ProjectileEffectRUID,HitEffectRUID,CastingOffsetX,CastingOffsetY,ProjectileOffsetX,ProjectileOffsetY,MaxTarget,HitCount
+에너지 볼트,Projectile,1,6,,,ba512e50ddad4231bd6093dd07afc00e,d393500fd23f4537a2dd1f65089fc4a1,6beb8d728a7d4cca92eb7f4d2d9c45f9,0,0,0.5,0.3,1,1
+매직 클로,RangeA,1,4,,,a5cf9699c4884016b08da58213ad82a7,,64096440f11f4c9b9c96df38e0e3852e,0,0,0,0,1,2
+파이어 애로우,Projectile,3,12,Burn,3.2,c04324310b7d43219ec0d0fa400c4a5b,17e6f8af37eb4be09b95304e7854c3db,7614d50d45764b37867b9d2f8dec5883,0,0,0.5,0.3,1,1
+포이즌 브레스,Projectile,3,5,Poizon,10.2,b152ea3e87b6417780828d1fa6ebe849,5358aeab38b54e02819ce59329fd3469,b9efd2b388aa464ba6fea3a6795934b4,0.3,0,0.3,0.3,1,1
+콜드 빔,RangeA,3,10,Freeze,3.2,9e8c5830536d48fe93822ed3444c6269,6c91fa0907cd4247b756ec5f3481ff39,9bdeae82f43243ac9d0e271113685f2d,0,0,0,0,1,1
+썬더 볼트,RangeB,3,7,,,df732e3d54da4d9bb5b97ca0f938b56f,,40042f32e1614a5ead6953c66aafd8be,0,0,0,0,3,1

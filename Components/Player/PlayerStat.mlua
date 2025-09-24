@@ -1,0 +1,221 @@
+@Component
+script PlayerStat extends Component
+
+	@TargetUserSync
+	property number AdditionalMonsterHp = 0
+
+	@TargetUserSync
+	property number AdditionalMonsterDamage = 0
+
+	@TargetUserSync
+	property number AdditionalMonsterSpeed = 0
+
+	@TargetUserSync
+	property number AdditionalMonsterAvoid = 0
+
+	@TargetUserSync
+	property number AdditionalSkillDamage = 0
+
+	property table NormalStats = {}
+
+	property table RareStats = {}
+
+	property table RandomStats = {}
+
+	@TargetUserSync
+	property number AdditionalNormalMonsterDamageRate = 0
+
+	@TargetUserSync
+	property number AdditionalBossMonsterDamageRate = 0
+
+	@TargetUserSync
+	property number AdditionalDamageRate = 0
+
+	@TargetUserSync
+	property number AdditionalMesoGetRate = 0
+
+	@ExecSpace("Server")
+	method void GameStart()
+		local AllStats = _DataService:GetTable("StatDataSet")
+		
+		for i = 1, AllStats:GetRowCount() do
+			local row = AllStats:GetRow(i)
+			
+			local stat = Stat(row:GetItem("Name"), row:GetItem("RUID"), row:GetItem("Desc"), row:GetItem("Grade"))
+			
+			if stat["Grade"] == "Normal" then
+				table.insert(self.NormalStats, stat)
+			elseif stat["Grade"] == "Rare" then
+				table.insert(self.RareStats, stat)
+			end
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ApplyPlayerStat(integer statKey)
+		local applyStat = self.RandomStats[statKey]
+		
+		if applyStat["Name"] == "전사의 물약" then
+			self:ApplyAdditionalMonsterDamage(1)
+		elseif applyStat["Name"] == "체력향상의 물약" then
+			self:ApplyAdditionalMonsterHp(5)
+		elseif applyStat["Name"] == "속도향상의 물약" then
+			self:ApplyAdditionalMonsterSpeed(0.05)
+		elseif applyStat["Name"] == "민첩함의 물약" then
+			self:ApplyAdditionalMonsterAvoid(3)
+		elseif applyStat["Name"] == "마법사의 물약" then
+			self:ApplyAdditionalSkillDamage(1)
+		elseif applyStat["Name"] == "전사의 알약" then
+			self:ApplyAdditionalMonsterDamage(2)
+		elseif applyStat["Name"] == "체력향상의 알약" then
+			self:ApplyAdditionalMonsterHp(10)
+		elseif applyStat["Name"] == "속도향상의 알약" then
+			self:ApplyAdditionalMonsterSpeed(0.1)
+		elseif applyStat["Name"] == "민첩함의 알약" then
+			self:ApplyAdditionalMonsterAvoid(5)
+		elseif applyStat["Name"] == "마법사의 알약" then
+			self:ApplyAdditionalSkillDamage(2)
+		end
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalMonsterHp(number value)
+		self.AdditionalMonsterHp += value
+		
+		self:SendSelectRandomStatEvent("MonsterHp", value)
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalMonsterDamage(number value)
+		self.AdditionalMonsterDamage += value
+		
+		self:SendSelectRandomStatEvent("MonsterDamage", value)
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalMonsterSpeed(number value)
+		self.AdditionalMonsterSpeed += value
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalMonsterAvoid(number value)
+		self.AdditionalMonsterAvoid += value
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalSkillDamage(number value)
+		self.AdditionalSkillDamage += value
+		
+		self:SendSelectRandomStatEvent("SkillDamage", value)
+	end
+
+	@ExecSpace("Server")
+	method void GetRandomStat(integer statKey)
+		-- 스탯 등급에 따른 확률 주기
+		-- TODO
+		-- 확률표를 구현 후 해당 표에서 확률 가져오기
+		-- 현재는 등급이 2개밖에 없어 그대로 사용
+		local statInfo
+		local rand = _UtilLogic:RandomIntegerRange(1, 100)
+		
+		-- 20% 확률로 레어
+		-- 80% 확률로 노말
+		if rand < 20 then
+			local rand2 = _UtilLogic:RandomIntegerRange(1, #self.RareStats)
+			statInfo = self.RareStats[rand2]
+		else
+			local rand2 = _UtilLogic:RandomIntegerRange(1, #self.NormalStats)
+			statInfo = self.NormalStats[rand2]
+		end
+		
+		self.RandomStats[statKey] = statInfo
+		
+		self:SendGetRandomCardEvent(statKey, statInfo)
+	end
+
+	@ExecSpace("Client")
+	method void SendGetRandomCardEvent(integer statKey, Stat statInfo)
+		-- 랜덤 스탯 아이템 획득 시 UI 업데이트
+		local event = GetRandomStatEvent()
+		event.StatKey = statKey
+		event.StatInfo = statInfo
+		self.Entity:SendEvent(event)
+	end
+
+	@ExecSpace("Client")
+	method void SendSelectRandomStatEvent(string statType, number statValue)
+		-- 랜덤 스탯 선택 시 카드 UI 업데이트
+		local event = SelectRandomStatEvent()
+		event.StatType = statType
+		event.StatValue = statValue
+		self.Entity:SendEvent(event)
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalNormalMonsterDamageRate(number value)
+		self.AdditionalNormalMonsterDamageRate += value
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalBossMonsterDamageRate(number value)
+		self.AdditionalBossMonsterDamageRate += value
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalDamageRate(number value)
+		self.AdditionalDamageRate += value
+	end
+
+	@ExecSpace("Server")
+	method void ApplyPlayerStatFromShop(string statName)
+		if statName == "전사의 물약" then
+			self:ApplyAdditionalMonsterDamage(1)
+		elseif statName == "체력향상의 물약" then
+			self:ApplyAdditionalMonsterHp(5)
+		elseif statName == "속도향상의 물약" then
+			self:ApplyAdditionalMonsterSpeed(0.05)
+		elseif statName == "민첩함의 물약" then
+			self:ApplyAdditionalMonsterAvoid(3)
+		elseif statName == "마법사의 물약" then
+			self:ApplyAdditionalSkillDamage(1)
+		elseif statName == "전사의 알약" then
+			self:ApplyAdditionalMonsterDamage(2)
+		elseif statName == "체력향상의 알약" then
+			self:ApplyAdditionalMonsterHp(10)
+		elseif statName == "속도향상의 알약" then
+			self:ApplyAdditionalMonsterSpeed(0.1)
+		elseif statName == "민첩함의 알약" then
+			self:ApplyAdditionalMonsterAvoid(5)
+		elseif statName == "마법사의 알약" then
+			self:ApplyAdditionalSkillDamage(2)
+		end
+	end
+
+	@ExecSpace("Server")
+	method Stat GetRandomStatFromShop()
+		-- 스탯 등급에 따른 확률 주기
+		-- TODO
+		-- 확률표를 구현 후 해당 표에서 확률 가져오기
+		-- 현재는 등급이 2개밖에 없어 그대로 사용
+		local statInfo
+		local rand = _UtilLogic:RandomIntegerRange(1, 100)
+		
+		-- 20% 확률로 레어
+		-- 80% 확률로 노말
+		if rand < 20 then
+			local rand2 = _UtilLogic:RandomIntegerRange(1, #self.RareStats)
+			statInfo = self.RareStats[rand2]
+		else
+			local rand2 = _UtilLogic:RandomIntegerRange(1, #self.NormalStats)
+			statInfo = self.NormalStats[rand2]
+		end
+		
+		return statInfo
+	end
+
+	@ExecSpace("Server")
+	method void ApplyAdditionalMesoGetRate(number value)
+		self.AdditionalMesoGetRate += value
+	end
+
+end

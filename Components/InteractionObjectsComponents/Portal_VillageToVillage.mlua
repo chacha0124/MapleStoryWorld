@@ -1,0 +1,77 @@
+@Component
+script Portal_VillageToVillage extends GuideKeyComponent
+
+	property boolean IsLoading = false
+
+	property string MapName = ""
+
+	property string Reward = ""
+
+	property integer StageNum = 0
+
+	@ExecSpace("Client")
+	method void Init(string mapName, string reward, integer stageNum)
+		self.IsLoading = false
+		self.MapName = mapName
+		self.Reward = reward
+		self.StageNum = stageNum
+		--------------------------------------------------------------------------------
+		local portalGuide = self.Entity:GetChildByName("Guide_Portal_VillageToVillage")
+		portalGuide:GetChildByName("MapName").TextComponent.Text = mapName
+		--------------------------------------------------------------------------------
+		local localReward = _LocalizationService:GetText(reward)
+		portalGuide:GetChildByName("RewardDesc").TextComponent.Text = _LocalizationService:GetTextFormat("포탈 설명", localReward)
+	end
+
+	@ExecSpace("Server")
+	method void PotalsEnableFalse()
+		local portals = self.Entity.Parent:GetChildComponentsByTypeName("Portal_VillageToVillage")
+		
+		portals[1].Entity:SetEnable(false)
+		portals[2].Entity:SetEnable(false)
+		portals[3].Entity:SetEnable(false)
+	end
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		if self.IsLoading == true then
+			return
+		end
+		
+		self.IsLoading = true
+		
+		-- 포탈 이용 사운드
+		_SoundService:PlaySound("f39036a99c644adaae756cf6bec0ef44", 1)
+		
+		-- 다음 맵의 SpawnLocation 엔티티로 경로 설정
+		local destEntityPath = "/maps/"..self.MapName.."/SpawnLocation"
+		_TeleportService:TeleportToEntityPath(_UserService.LocalPlayer, destEntityPath)
+		
+		-- 다음 맵이 현재 맵과 같은 경우 Player의 OnMapEnter() 함수가 실행되지 않으므로 추가로 세팅해주기
+		if self.MapName == self.Entity.Parent.Name then
+			_UserService.LocalPlayer.Player:ApplyMapSettings()
+		else
+			_UserService.LocalPlayer.Player:TowerRecoverHp()
+		end
+		
+		self:PotalsEnableFalse()
+		---------------------------------------------------------
+		-- 상단의 보스 이미지 체크
+		local HUD = _EntityService:GetEntityByPath("/ui/HUDGroup")
+		HUD.UI_HUD:StageEnter(self.StageNum)
+		---------------------------------------------------------
+		-- TODO
+		-- StageEnter를 Player의 MapEntered에서 주고 싶은데 이 경우 Reward를 알 수 없음
+		-- GameSetting에 Reward를 보내고서 Mapentered에서 ㄱ?
+		_UserService.LocalPlayer.GameSetting:StageEnter(self.Reward)
+	end
+
+end

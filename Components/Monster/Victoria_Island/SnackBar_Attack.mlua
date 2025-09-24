@@ -1,0 +1,63 @@
+@Component
+script SnackBar_Attack extends MonsterAttack
+
+	@ExecSpace("ServerOnly")
+	method void Init()
+		__base:Init()
+		-------------------------------------------------------------------------------------------------------------
+		-- ATTACK 추가
+		self.Entity.StateComponent:AddState("ATTACK", Attack)
+		self.Entity.StateComponent:AddCondition("ATTACK", "IDLE", false)
+		-------------------------------------------------------------------------------------------------------------
+		-- SKILL이 있다면 추가
+	end
+
+	@ExecSpace("ServerOnly")
+	method void TargetAttack()
+		--__base:TargetAttack()
+		
+		-- ATTACK 애니메이션이 있는 경우 base가 아닌 ATTACK 발동
+		self.Entity.StateComponent:ChangeState("ATTACK")
+	end
+
+	@ExecSpace("Server")
+	method void SnackBarAttack()
+		-- Shape 크기의 의미가 크게 없음
+		-- 어차피 크게 잡아도 IsTarget에서 타겟 체크를 하기 때문
+		local worldPosition = self.Transform.WorldPosition
+		local scaleX = self.Transform.Scale.x
+		local scaleY = self.Transform.Scale.y
+		local radian = math.rad(self.Transform.ZRotation)
+		local offsetX = math.cos(radian) * self.PositionOffset.x * scaleX - math.sin(radian) * self.PositionOffset.y * scaleY
+		local offsetY = math.sin(radian) * self.PositionOffset.x * scaleX + math.cos(radian) * self.PositionOffset.y * scaleY
+		self.Shape.Size = Vector2(self.SpriteSize.x * math.abs(scaleX) * 50, self.SpriteSize.y * math.abs(scaleY) * 50)
+		self.Shape.Position = Vector2(worldPosition.x + offsetX, worldPosition.y + offsetY)
+		self.Shape.Angle = self.Transform.ZRotation
+		self:AttackFast(self.Shape, self.Entity.Id)
+		
+		self.Entity.StateComponent:ChangeState("IDLE")
+	end
+
+	@EventSender("Self")
+	handler HandleSpriteAnimPlayerEndFrameEvent(SpriteAnimPlayerEndFrameEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ClimbableSpriteRendererComponent
+		-- Space: Client
+		---------------------------------------------------------
+		-- Sender: SpriteRendererComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local FrameIndex = event.FrameIndex
+		-- local ReversePlaying = event.ReversePlaying
+		-- local TotalFrameCount = event.TotalFrameCount
+		-- local AnimPlayer = event.AnimPlayer
+		--------------------------------------------------------
+		-- ATTACK 상태의 마지막 애니메이션 프레임에 공격
+		if self.Entity.StateComponent.CurrentStateName == "ATTACK" then
+			self:SnackBarAttack()
+		end
+	end
+
+end

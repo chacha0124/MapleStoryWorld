@@ -1,0 +1,234 @@
+@Component
+script StatusEffect extends Component
+
+	@Sync
+	property SyncTable<string, number> StatusData
+
+	@Sync
+	property boolean IsDarkness = false
+
+	@Sync
+	property boolean IsBurn = false
+
+	@Sync
+	property boolean IsFreeze = false
+
+	@Sync
+	property boolean IsPoison = false
+
+	@Sync
+	property boolean IsLightning = false
+
+	@Sync
+	property Entity DarknessEffect = nil
+
+	@Sync
+	property Entity BurnEffect = nil
+
+	@Sync
+	property Entity FreezeEffect = nil
+
+	@Sync
+	property Entity PoisonEffect = nil
+
+	@Sync
+	property Entity LightningEffect = nil
+
+	@Sync
+	property number BurnTimer = 0
+
+	@Sync
+	property number PoizonTimer = 0
+
+	@Sync
+	property integer PoizonStack = 0
+
+	@ExecSpace("Server")
+	method void AddStatusEffect(string statusName, number statusTime)
+		-- 새로운 상태이상 적용
+		-- 상태이상에 걸려있지 않다면 추가
+		-- 이미 걸려있다면 시간 업데이트
+		if self.StatusData[statusName] == nil then
+			self.StatusData[statusName] = statusTime
+			self:GenerateStatusEffect(statusName)
+		else
+			local time = math.max(self.StatusData[statusName], statusTime)
+			self.StatusData[statusName] = time
+			if statusName == "Poizon" and self.PoizonStack < 3 then
+				self.PoizonStack += 1
+			end
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void GenerateStatusEffect(string statusName)
+		local ModelID_statusEffect = "model://43d2773f-37a4-400e-a489-6cac12b98bcc"
+		
+		if statusName == "Darkness" then
+			self.IsDarkness = true
+			
+			if self.DarknessEffect ~= nil then
+				self.DarknessEffect:SetEnable(true)
+			else
+				self.DarknessEffect = _SpawnService:SpawnByModelId(ModelID_statusEffect, "Darkness", Vector3(0, 0.7, 0), self.Entity)
+				self.DarknessEffect.SpriteRendererComponent.SpriteRUID = "19ade8d33226460dae3eea6e989a1bc7"
+			end
+		elseif statusName == "Burn" then
+			self.IsBurn = true
+			self.BurnTimer = 0
+			
+			if self.BurnEffect ~= nil then
+				self.BurnEffect:SetEnable(true)
+			else
+				self.BurnEffect = _SpawnService:SpawnByModelId(ModelID_statusEffect, "Burn", Vector3(0, 0.8, 0), self.Entity)
+				self.BurnEffect.SpriteRendererComponent.SpriteRUID = "46e78670a8884ce4947e4247afb5be55"
+			end
+		elseif statusName == "Freeze" then
+			self.IsFreeze = true
+			self.Entity.MovementComponent.Enable = false
+			self.Entity.RigidbodyComponent.Enable = false
+			
+			if self.FreezeEffect ~= nil then
+				self.FreezeEffect:SetEnable(true)
+			else
+				self.FreezeEffect = _SpawnService:SpawnByModelId(ModelID_statusEffect, "Freeze", Vector3(0, 0.8, 0), self.Entity)
+				self.FreezeEffect.SpriteRendererComponent.SpriteRUID = "13850238bb9d49ce9fda4666db97f161"
+			end
+		elseif statusName == "Poizon" then
+			self.IsPoison = true
+			self.PoizonStack = 1
+			
+			if self.PoisonEffect ~= nil then
+				self.PoisonEffect:SetEnable(true)
+			else
+				self.PoisonEffect = _SpawnService:SpawnByModelId(ModelID_statusEffect, "Poizon", Vector3(0, 0.9, 0), self.Entity)
+				self.PoisonEffect.SpriteRendererComponent.SpriteRUID = "4514ab4520284c2aa8a4d91cdeb2f899"
+			end
+		elseif statusName == "Lightning" then
+			self.IsLightning = true
+			
+			if self.LightningEffect ~= nil then
+				self.LightningEffect:SetEnable(true)
+			else
+				self.LightningEffect = _SpawnService:SpawnByModelId(ModelID_statusEffect, "Lightning", Vector3(0, 0.7, 0), self.Entity)
+				self.LightningEffect.SpriteRendererComponent.SpriteRUID = ""
+			end
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void RemoveStatusEffect(string statusName)
+		if statusName == "Darkness" then
+			self.IsDarkness = false
+			self.DarknessEffect:SetEnable(false)
+		elseif statusName == "Burn" then
+			self.IsBurn = false
+			self.BurnEffect:SetEnable(false)
+		elseif statusName == "Freeze" then
+			self.IsFreeze = false
+			self.Entity.MovementComponent.Enable = true
+			self.Entity.RigidbodyComponent.Enable = true
+			self.FreezeEffect:SetEnable(false)
+		elseif statusName == "Poizon" then
+			self.IsPoison = false
+			self.PoizonStack = 0
+			self.PoisonEffect:SetEnable(false)
+		elseif statusName == "Lightning" then
+			self.IsLightning = false
+			self.LightningEffect:SetEnable(false)
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void OnUpdate(number delta)
+		for statusName, time in pairs(self.StatusData) do
+			time -= delta
+		    if time < 0 then
+				self.StatusData[statusName] = nil
+				self:RemoveStatusEffect(statusName)
+		    else
+		        self.StatusData[statusName] = time
+		        self:StatusUpdate(statusName, delta)
+		    end
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void StatusUpdate(string statusName, number delta)
+		if statusName == "Burn" then
+		    -- Burn 효과는 1초에 1번 피해를 줍니다.
+			self.BurnTimer += delta
+		    if self.BurnTimer >= 1 then
+				log("화상 효과 발동!")
+		        self.BurnTimer = 0
+		        local damage = 3
+				
+				if self.Entity.TagComponent.Tags:Contains("NormalMonster") or self.Entity.TagComponent.Tags:Contains("BossMonster") then
+					local player = self.Entity.Parent.Parent:GetChildComponentsByTypeName("Player")
+					self.Entity.Monster:ApplyDamage(player[1].Entity, damage, false, player[1].Entity.Id, 1)
+				elseif self.Entity.TagComponent.Tags:Contains("PlayerMonster") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster")
+					self.Entity.Monster:ApplyDamage(monster[1].Entity, damage, false, monster[1].Entity.Id, 1)
+				elseif self.Entity.TagComponent.Tags:Contains("Player") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster", true)
+					self.Entity.Player:ApplyDamage(damage, false, monster[1].Entity.Id)
+				elseif self.Entity.TagComponent.Tags:Contains("Tower") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster", true)
+					self.Entity.Tower:ApplyDamage(damage, false, monster[1].Entity.Id)
+				end
+		    end
+		elseif statusName == "Poizon" then
+		    -- Poison 효과는 1초에 1번 피해를 줍니다.
+			self.PoizonTimer += delta
+		    if self.PoizonTimer >= 1 then
+				log("중독 효과 발동!")
+		        self.PoizonTimer = 0
+		        local damage
+				
+				if self.PoizonStack == 1 then
+					damage = 1
+				elseif self.PoizonStack == 2 then
+					damage = 2
+				elseif self.PoizonStack == 3 then
+					damage = 4
+				end
+				
+				if self.Entity.TagComponent.Tags:Contains("NormalMonster") or self.Entity.TagComponent.Tags:Contains("BossMonster") then
+					local player = self.Entity.Parent.Parent:GetChildComponentsByTypeName("Player")
+					self.Entity.Monster:ApplyDamage(player[1].Entity, damage, false, player[1].Entity.Id, 1)
+				elseif self.Entity.TagComponent.Tags:Contains("PlayerMonster") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster")
+					self.Entity.Monster:ApplyDamage(monster[1].Entity, damage, false, monster[1].Entity.Id, 1)
+				elseif self.Entity.TagComponent.Tags:Contains("Player") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster", true)
+					self.Entity.Player:ApplyDamage(damage, false, monster[1].Entity.Id)
+				elseif self.Entity.TagComponent.Tags:Contains("Tower") then
+					local monster = self.Entity.Parent:GetChildComponentsByTypeName("Monster", true)
+					self.Entity.Tower:ApplyDamage(damage, false, monster[1].Entity.Id)
+				end
+		    end
+		end
+	end
+
+	@EventSender("Self")
+	handler HandleHitEvent(HitEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: HitComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local AttackCenter = event.AttackCenter
+		-- local AttackerEntity = event.AttackerEntity
+		-- local Damages = event.Damages
+		-- local Extra = event.Extra
+		-- local IsCritical = event.IsCritical
+		-- local TotalDamage = event.TotalDamage
+		---------------------------------------------------------
+		-- Freeze 상태라면 0.5초 감소
+		if self.StatusData["Freeze"] ~= nil then
+			self.StatusData["Freeze"] -= 0.5
+		end
+	end
+
+end

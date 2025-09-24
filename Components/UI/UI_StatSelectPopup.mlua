@@ -1,0 +1,153 @@
+@Component
+script UI_StatSelectPopup extends Component
+
+	property table SelectedStats = {}
+
+	property integer CurStat = 0
+
+	@ExecSpace("Client")
+	method void RefreshUI()
+		if self.CurStat ~= 0 then
+			local CurStat = self.Entity:GetChildByName("Stat_" .. self.CurStat)
+			CurStat.SpriteGUIRendererComponent.Outline = false
+			self.CurStat = 0
+		end
+		
+		_UserService.LocalPlayer.PlayerStat:GetRandomStat(1)
+		_UserService.LocalPlayer.PlayerStat:GetRandomStat(2)
+		_UserService.LocalPlayer.PlayerStat:GetRandomStat(3)
+	end
+
+	@ExecSpace("Client")
+	method table GetStatUIElements()
+		local statUIs = {}
+		for i = 1, 3 do
+			local stat = self.Entity:GetChildByName("Stat_"..tostring(i))
+			if stat then
+				table.insert(statUIs, stat)
+			end
+		end
+		return statUIs
+	end
+
+	@ExecSpace("Client")
+	method void ApplyStatInfoToUI(Entity statUI, Stat statInfo)
+		statUI:GetChildByName("Title").TextComponent.Text = statInfo["Name"]
+		statUI:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = statInfo["RUID"]
+		--statUI:GetChildByName("Desc").TextComponent.Text = statInfo["Desc"]
+		statUI:GetChildByName("Desc").TextComponent.Text = _LocalizationService:GetTextFormat(statInfo.Name.." 설명")
+		
+		-- 등급에 따른 아이콘 아웃라인
+		if statInfo["Grade"] == "Normal" then
+			statUI:GetChildByName("Icon").SpriteGUIRendererComponent.Outline = false
+		elseif statInfo["Grade"] == "Rare" then
+			statUI:GetChildByName("Icon").SpriteGUIRendererComponent.Outline = true
+			statUI:GetChildByName("Icon").SpriteGUIRendererComponent.OutlineColor = Color.blue
+		end
+	end
+
+	@ExecSpace("Client")
+	method void UpdateStatUIElements()
+		-- TODO
+		-- 매직넘버 3 교체 필요
+		if #self.SelectedStats ~= 3 then
+			return
+		end
+		
+		local statUIs = self:GetStatUIElements()
+		
+		for key, statInfo in pairs(self.SelectedStats) do
+		    local statUI = statUIs[tonumber(key)]
+		    if statUI then
+		        self:ApplyStatInfoToUI(statUI, statInfo)
+		    end
+		end
+	end
+
+	@EventSender("Entity", "1b224772-ea91-4b93-936a-df1a201caa98")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local Entity = event.Entity
+		---------------------------------------------------------
+		if self.CurStat ~= 0 then
+			local CurStat = self.Entity:GetChildByName("Stat_" .. self.CurStat)
+			CurStat.SpriteGUIRendererComponent.Outline = false
+		end
+		
+		Entity.SpriteGUIRendererComponent.Outline = true
+		self.CurStat = 1
+	end
+
+	@EventSender("Entity", "7cf32285-457a-4be1-ab8b-cd39d92cacee")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local Entity = event.Entity
+		---------------------------------------------------------
+		if self.CurStat ~= 0 then
+			local CurStat = self.Entity:GetChildByName("Stat_" .. self.CurStat)
+			CurStat.SpriteGUIRendererComponent.Outline = false
+		end
+		
+		Entity.SpriteGUIRendererComponent.Outline = true
+		self.CurStat = 2
+	end
+
+	@EventSender("Entity", "f4fc58fe-854f-441b-bc5e-e9687379d3f9")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		local Entity = event.Entity
+		---------------------------------------------------------
+		if self.CurStat ~= 0 then
+			local CurStat = self.Entity:GetChildByName("Stat_" .. self.CurStat)
+			CurStat.SpriteGUIRendererComponent.Outline = false
+		end
+		
+		Entity.SpriteGUIRendererComponent.Outline = true
+		self.CurStat = 3
+	end
+
+	@EventSender("Entity", "420a0638-ba1b-41d9-99e8-a39158e16998")
+	handler HandleButtonClickEvent4(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		if self.CurStat == 0 then
+			return
+		end
+		
+		_UserService.LocalPlayer.PlayerStat:ApplyPlayerStat(self.CurStat)
+		_UserService.LocalPlayer.MovementComponent.Enable = true
+		self.Entity:SetEnable(false)
+	end
+
+	@EventSender("LocalPlayer")
+	handler HandleGetRandomStatEvent(GetRandomStatEvent event)
+		-- Parameters
+		local StatKey = event.StatKey
+		local StatInfo = event.StatInfo
+		---------------------------------------------------------
+		self.SelectedStats[StatKey] = StatInfo
+		self:UpdateStatUIElements()
+	end
+
+end

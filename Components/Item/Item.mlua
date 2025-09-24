@@ -1,0 +1,26 @@
+@Component
+script Item extends Component
+
+	@Sync
+	property number DropTweenTime = 0.8
+
+	method void OnBeginPlay()
+		if self:IsClient() then
+			self:OnBeginPlayClient()
+		end
+	end
+
+	method void OnBeginPlayClient()
+			-- Tween
+			local totalTweenTime = self.DropTweenTime
+			local jumpHeight = 1.1
+			-- 아이템 드롭될 때 jumpHeight 만큼 위로 한번 붕 뜨도록 함
+			local tween = _TweenLogic:MoveOffset(self.Entity, Vector2(0, jumpHeight), totalTweenTime / 2, EaseType.QuadEaseOut)
+			-- 올라간 만큼 내려오도록 함
+			tween:SetOnEndCallback(function()
+				local tween2 = _TweenLogic:MoveOffset(self.Entity, Vector2(0, -jumpHeight), totalTweenTime / 2, EaseType.QuadEaseIn) 
+				tween2:SetOnEndCallback(function() self.Entity.TweenFloatingComponent.Enable = true end)
+			end)
+	end
+
+end

@@ -1,0 +1,439 @@
+@Component
+script UI_MapleTreePopup extends Component
+
+	property integer SelectMapleTreeIndex = 0
+
+	@ExecSpace("Client")
+	method void RefreshUI()
+		local playerData = _UserService.LocalPlayer.PlayerData
+		local onEnhanceRUID = "d5e3cbf8e4a287548ac2df013cd4a86e"
+		local offEnhanceRUID = "259aefac0aea0774e8c2ad3431b32297"
+		
+		-- 강화 단계 켜주기 & 연 스킬은 RUID 바꿔주기
+		for i = 1, #playerData.MapleTreeEnhance do
+			local tier = ((math.floor(i) - 1) // 3) + 1
+			local index = math.floor(i) - ((tier - 1) * 3)
+			local sprite = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/SkillTab/Skill_"..tostring(tier).."/Select"..tostring(index).."Sprite")
+			sprite.SpriteGUIRendererComponent.Outline = false
+			if playerData.MapleTreeEnhance[i] >= 1 then
+				sprite.SpriteGUIRendererComponent.ImageRUID = playerData.MapleTreeRUID[i]
+				for j = 1, playerData.MapleTreeEnhance[i] do
+					local enhanceUI = _EntityService:GetEntityByPath(sprite.Path.."/Enhane"..tostring(j).."Sprite")
+					enhanceUI.SpriteGUIRendererComponent.ImageRUID = onEnhanceRUID
+				end
+				
+				for j = playerData.MapleTreeEnhance[i] + 1, playerData.MapleTreeMaxEnhance[i] do
+					local enhanceUI = _EntityService:GetEntityByPath(sprite.Path.."/Enhane"..tostring(j).."Sprite")
+					enhanceUI.SpriteGUIRendererComponent.ImageRUID = offEnhanceRUID
+				end
+			else
+				sprite.SpriteGUIRendererComponent.ImageRUID = playerData.MapleTreeOffRUID[i]
+				for j = 1, playerData.MapleTreeMaxEnhance[i] do
+					local enhanceUI = _EntityService:GetEntityByPath(sprite.Path.."/Enhane"..tostring(j).."Sprite")
+					enhanceUI.SpriteGUIRendererComponent.ImageRUID = offEnhanceRUID
+				end
+			end
+		end
+		
+		-- 선택 한 스킬 아웃라인 켜주기
+		for i = 1, #playerData.SelectMapleTree do
+			if playerData.SelectMapleTree[i] == 0 then
+				continue
+			end
+			
+			local sprite = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/SkillTab/Skill_"..tostring(i).."/Select"..tostring(playerData.SelectMapleTree[i]).."Sprite")
+			
+			sprite.SpriteGUIRendererComponent.Outline = true
+		end
+		
+		self:SetDescTab()
+	end
+
+	@ExecSpace("Client")
+	method void SetDescTab()
+		if self.SelectMapleTreeIndex == 0 then
+			return
+		end
+		
+		local playerData = _UserService.LocalPlayer.PlayerData
+		local tier = ((math.floor(self.SelectMapleTreeIndex) - 1) // 3) + 1
+		local index = math.floor(self.SelectMapleTreeIndex) - ((tier - 1) * 3)
+		
+		-- UI 요소 참조
+		local selectSkill = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/SkillTab/Skill_"..tostring(tier).."/Select"..tostring(index).."Sprite")
+		local sprite = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/SelectSprite")
+		local desc = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/Desc")
+		local mapleIcon = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/MapleIcon")
+		local mapleCount = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/MapleCount")
+		local selectButton = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/SelectButton")
+		local enhanceButton = _EntityService:GetEntityByPath("/ui/PopupGroup/MapleTreePopup/Tab/DescTab/EnhanceButton")
+		
+		-- 데이터 로드
+		--local descStr = playerData.MapleTreeDesc[self.SelectMapleTreeIndex]
+		local valueTable = _UtilLogic:Split(playerData.MapleTreeValue[self.SelectMapleTreeIndex], ",")
+		local consumeEnhanceMapleTable = _UtilLogic:Split(playerData.MapleTreeConsumeEnhanceMaple[self.SelectMapleTreeIndex], ",")
+		local currentLevel = tonumber(playerData.MapleTreeEnhance[self.SelectMapleTreeIndex])
+		local maxLevel = tonumber(playerData.MapleTreeMaxEnhance[self.SelectMapleTreeIndex])
+		
+		-- 스킬 오픈 전이라면 스킬 찍기가 가능한지 체크
+		if currentLevel == 0 then
+			if tier ~= 1 and index == 1 then
+				if playerData.MapleTreeEnhance[self.SelectMapleTreeIndex - 1] == 0 then
+					_UIToast:ShowMessage(_LocalizationService:GetText("이전 단계 스킬을 모두 열어야 합니다."))
+					return
+				end
+			end
+			
+			if index ~= 1 then
+				if playerData.MapleTreeEnhance[self.SelectMapleTreeIndex - 1] == 0 then
+					_UIToast:ShowMessage(_LocalizationService:GetText("이전 스킬을 열어야 합니다."))
+					return
+				end
+			end
+		end
+		
+		-- 스킬 상태에 따라 UI 업데이트
+		sprite.SpriteGUIRendererComponent.ImageRUID = selectSkill.SpriteGUIRendererComponent.ImageRUID
+		
+		if currentLevel == 0 then
+		    -- 스킬이 찍히지 않은 경우
+		    desc.TextComponent.Text = _LocalizationService:GetTextFormat("MapleTree "..tostring(tier).."-"..tostring(index).." 설명", valueTable[1])
+		    mapleCount.TextComponent.Text = consumeEnhanceMapleTable[1]
+		    mapleIcon:SetEnable(true)
+		    mapleCount:SetEnable(true)
+			selectButton:SetEnable(false)
+		    enhanceButton:SetEnable(true)
+		elseif currentLevel < maxLevel then
+		    -- 스킬이 일부 찍힌 경우
+		    desc.TextComponent.Text = _LocalizationService:GetTextFormat("MapleTree "..tostring(tier).."-"..tostring(index).." 설명", valueTable[currentLevel])
+		    mapleCount.TextComponent.Text = consumeEnhanceMapleTable[currentLevel + 1]
+		    mapleIcon:SetEnable(true)
+		    mapleCount:SetEnable(true)
+			selectButton:SetEnable(true)
+		    enhanceButton:SetEnable(true)
+		else
+		    -- 스킬이 최대 강화 레벨에 도달한 경우
+		    desc.TextComponent.Text = _LocalizationService:GetTextFormat("MapleTree "..tostring(tier).."-"..tostring(index).." 설명", valueTable[maxLevel])
+		    mapleIcon:SetEnable(false)
+		    mapleCount:SetEnable(false)
+			selectButton:SetEnable(true)
+		    enhanceButton:SetEnable(false)
+		end
+		
+		-- 이미 선택된 스킬인지 확인
+		if playerData.SelectMapleTree[tier] == index then
+		    selectButton:SetEnable(false) -- 이미 선택된 스킬이면 비활성화
+		end
+	end
+
+	@EventSender("Entity", "a6abc807-026b-4374-a078-177f7a40ba00")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.Entity:SetEnable(false)
+	end
+
+	@EventSender("Entity", "f922ef55-db26-4463-89fb-e136f3188bda")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		
+		local tier = ((math.floor(self.SelectMapleTreeIndex) - 1) // 3) + 1
+		local index = math.floor(self.SelectMapleTreeIndex) - ((tier - 1) * 3)
+		_UserService.LocalPlayer.PlayerData:UpdateSelectMapleTree(tier, index)
+	end
+
+	@EventSender("Entity", "f7a83d3e-6d94-4281-8a00-2059118277ae")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		-- 플레이어 데이터 및 선택된 스킬 인덱스 참조
+		local playerData = _UserService.LocalPlayer.PlayerData
+		local currentLevel = playerData.MapleTreeEnhance[self.SelectMapleTreeIndex]
+		
+		-- 필요한 Maple 양 확인
+		local consumeEnhanceMapleStr = playerData.MapleTreeConsumeEnhanceMaple[self.SelectMapleTreeIndex]
+		local consumeEnhanceMapleTable = _UtilLogic:Split(consumeEnhanceMapleStr, ",")
+		local requiredMaple = tonumber(consumeEnhanceMapleTable[currentLevel + 1])
+		
+		-- Maple 소비 확인
+		if playerData:ConsumeMaple(requiredMaple) == false then
+			_UIToast:ShowMessage(_LocalizationService:GetText("메이플이 부족합니다."))
+			return
+		end
+		
+		-- 강화 레벨 증가
+		playerData:UpdateMapleTreeEnhance(self.SelectMapleTreeIndex, playerData.MapleTreeEnhance[self.SelectMapleTreeIndex] + 1)
+	end
+
+	@EventSender("Entity", "0175c75b-7dd3-48ec-9663-0417be583772")
+	handler HandleButtonClickEvent4(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 1
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "a48ff2c6-0e79-4d29-ab4a-fe06b086ac2a")
+	handler HandleButtonClickEvent5(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 2
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "88ea58a5-ae94-4e64-b3c1-8c3d33917d4b")
+	handler HandleButtonClickEvent6(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 3
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "038413de-9d18-45fa-933e-aa75e9d0760c")
+	handler HandleButtonClickEvent7(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 4
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "b53815d4-e1fc-40a0-a1f0-0a0329fb772d")
+	handler HandleButtonClickEvent8(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 5
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "83f3579b-e3c1-437c-b742-f6f862fc6bc0")
+	handler HandleButtonClickEvent9(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 6
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "f9a310fe-2874-41d1-9d0e-0dbb800408a9")
+	handler HandleButtonClickEvent10(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 7
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "d8d252eb-128d-4a08-913e-fef08b245638")
+	handler HandleButtonClickEvent11(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 8
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "149688f7-8b45-480d-885a-9431fed4e6ae")
+	handler HandleButtonClickEvent12(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 9
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "e72e878e-a887-4068-b3ee-df573ba2932b")
+	handler HandleButtonClickEvent13(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 10
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "1f9f86c9-5ad1-4e34-81ef-c48714bf592f")
+	handler HandleButtonClickEvent14(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 11
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "83a0a512-afc9-4dec-a578-b3a38bb4791a")
+	handler HandleButtonClickEvent15(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 12
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "651ac35e-cdf7-46a5-991a-42fcaf394210")
+	handler HandleButtonClickEvent17(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 13
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "34f1773d-6a20-48fb-a078-e395d7b97f9a")
+	handler HandleButtonClickEvent18(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 14
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "8a452e30-fd7c-41e8-bf77-951d320de447")
+	handler HandleButtonClickEvent19(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 15
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "b608dbcb-e2ed-410f-9e3b-585f62178579")
+	handler HandleButtonClickEvent20(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 16
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "c3c4c5c8-092f-4dea-90c3-585963e0a78b")
+	handler HandleButtonClickEvent21(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 17
+		self:SetDescTab()
+	end
+
+	@EventSender("Entity", "a5f945b2-96ad-4fa9-9878-82c08d6c8d74")
+	handler HandleButtonClickEvent22(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		self.SelectMapleTreeIndex = 18
+		self:SetDescTab()
+	end
+
+end

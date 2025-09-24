@@ -1,0 +1,21 @@
+@Component
+script NPC_Sign extends NPCInteractionComponent
+
+	@ExecSpace("ClientOnly")
+	@EventSender("Self")
+	handler HandleInteractionEvent2(InteractionEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: InteractionComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		-- Parameters
+		local InteractionEntity = event.InteractionEntity
+		---------------------------------------------------------
+		if InteractionEntity ~= _UserService.LocalPlayer then
+			return
+		end
+		
+		_UserService.LocalPlayer.GameSetting:PortalSetting()
+	end
+
+end

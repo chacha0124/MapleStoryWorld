@@ -1,0 +1,79 @@
+@Component
+script Tower extends Component
+
+	@Sync
+	property integer MaxHp = 100
+
+	@Sync
+	property integer Hp = 100
+
+	@ExecSpace("Client")
+	method void Dead()
+		local player = _UserService.LocalPlayer
+		
+		if player.PlayerData.CanTowerResurrection then
+			self:Revive(player)
+			return
+		end
+		
+		player.GameSetting:ShowGameResult(false)
+	end
+
+	@ExecSpace("Client")
+	method void GetDamageCheck(number amount)
+		_UserService.LocalPlayer.GameSetting.GetDamage += amount
+	end
+
+	@ExecSpace("Server")
+	method void ApplyDamage(number damage, boolean isCritical, string attackInfo)
+		-- 데미지 체크
+		self:GetDamageCheck(damage)
+		------------------------------------------------------
+		self.Hp = self.Hp - damage
+		_DamageSkinService:Play(self.Entity, _EntityService:GetEntity(attackInfo).DamageSkinSettingComponent.DamageSkinId.DataId, 0.05, {damage}, DamageSkinTweenType.Default, {isCritical})
+		
+		if self.Hp <= 0 then
+			self:Dead()
+		end
+	end
+
+	@ExecSpace("Server")
+	method void Revive(Entity player)
+		log("타워 부활")
+		
+		player.PlayerData.CanTowerResurrection = false
+		self.Hp = player.PlayerData.TowerResurrectionHpRate * self.MaxHp
+		
+		log("부활 체력 비율 : "..player.PlayerData.TowerResurrectionHpRate * self.MaxHp)
+	end
+
+	@EventSender("Self")
+	handler HandleHitEvent(HitEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: HitComponent
+		-- Space: Server, Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local AttackCenter = event.AttackCenter
+		-- local AttackerEntity = event.AttackerEntity
+		-- local Damages = event.Damages
+		-- local Extra = event.Extra
+		-- local IsCritical = event.IsCritical
+		local TotalDamage = event.TotalDamage
+		---------------------------------------------------------
+		if self:IsClient() then
+			self:GetDamageCheck(TotalDamage)
+			return
+		end
+		---------------------------------------------------------
+		local originalHp = self.Hp
+		self.Hp = self.Hp - TotalDamage
+		if self.Hp > 0 or originalHp <= 0 then
+			return
+		end
+		
+		self:Dead()
+	end
+
+end

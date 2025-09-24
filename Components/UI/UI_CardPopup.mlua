@@ -1,0 +1,187 @@
+@Component
+script UI_CardPopup extends Component
+
+	property TextComponent CurCardsNumText = "b38389f4-7365-4bf3-94a8-e76dbbe976ac"
+
+	@EventSender("Entity", "c99a2bf5-45cb-4736-b9cc-48c5eeb8fef1")
+	handler HandleButtonClickEvent(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		log("Q 카드 사용")
+		--_CardManager:UseCard("Q", _UserService.LocalPlayer.Player)
+		local Player = _UserService.LocalPlayer.PlayerCard
+		Player:UseCard("Q")
+	end
+
+	@EventSender("Entity", "d6bcaee6-cc9f-4496-8a4d-b3f0e9059cb3")
+	handler HandleButtonClickEvent2(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		log("W 카드 사용")
+		--_CardManager:UseCard("W", _UserService.LocalPlayer.Player)
+		local Player = _UserService.LocalPlayer.PlayerCard
+		Player:UseCard("W")
+	end
+
+	@EventSender("Entity", "275d613c-46d1-4c73-ac7e-87fbb7606b13")
+	handler HandleButtonClickEvent3(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		log("E 카드 사용")
+		--_CardManager:UseCard("E", _UserService.LocalPlayer.Player)
+		local Player = _UserService.LocalPlayer.PlayerCard
+		Player:UseCard("E")
+	end
+
+	@EventSender("Entity", "16e020ed-c291-4932-9133-6f2f7c67e1c8")
+	handler HandleButtonClickEvent4(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		log("R 카드 사용")
+		--_CardManager:UseCard("R", _UserService.LocalPlayer.Player)
+		local Player = _UserService.LocalPlayer.PlayerCard
+		Player:UseCard("R")
+	end
+
+	@EventSender("Entity", "4d8a4f20-9a2d-4d34-baab-08a2fa87ef8d")
+	handler HandleButtonClickEvent5(ButtonClickEvent event)
+		--------------- Native Event Sender Info ----------------
+		-- Sender: ButtonComponent
+		-- Space: Client
+		---------------------------------------------------------
+		
+		-- Parameters
+		-- local Entity = event.Entity
+		---------------------------------------------------------
+		log("카드 새로 고침")
+		--_CardManager:CardRefresh()
+		local Player = _UserService.LocalPlayer.PlayerCard
+		Player:CardRefresh()
+	end
+
+	@EventSender("LocalPlayer")
+	handler HandleCurCardChangeEvent(CurCardChangeEvent event)
+		-- Parameters
+		local CardKey = event.CardKey
+		local CardInfo = event.CardInfo
+		local CurCardNum = event.CurCardNum
+		---------------------------------------------------------
+		log("남은 카드"..CurCardNum)
+		
+		self.CurCardsNumText.Text = CurCardNum
+		
+		-- 셔플을 한 경우에는 CardKey가 없으며 이 때는 CardUI 업데이트 불필요하므로 return
+		if CardKey == "" or CardKey == nil then
+			return
+		end
+		
+		log(CardKey.."카드 뽑기 결과: "..CardInfo.Name)
+		
+		local PlayerStat = _UserService.LocalPlayer.PlayerStat
+		
+		local CardUI = _EntityService:GetEntityByPath("/ui/PopupGroup/CardPopup/Card_"..CardKey)
+		
+		CardUI:GetChildByName("Title").TextComponent.Text = CardInfo.Name
+		CardUI:GetChildByName("Icon").SpriteGUIRendererComponent.ImageRUID = CardInfo.RUID
+		--CardUI:GetChildByName("Desc").TextComponent.Text = CardInfo.Desc
+		local desc = _LocalizationService:GetTextFormat(CardInfo.Name.." 설명", CardInfo.DescValue)
+		
+		if desc ~= CardInfo.Name.." 설명" then
+			CardUI:GetChildByName("Desc").TextComponent.Text = desc
+		else
+			CardUI:GetChildByName("Desc").TextComponent.Text = ""
+		end
+		CardUI:GetChildByName("Cost").TextComponent.Text = CardInfo.Cost
+		
+		
+		-- Hp, Damage는 몬스터 카드에만 있으므로 PlayerStat을 참고하여 적용
+		if CardInfo.Hp == 0 then
+			CardUI:GetChildByName("Hp"):SetEnable(false)
+		else
+			CardUI:GetChildByName("Hp"):SetEnable(true)
+			CardUI:GetChildByName("Hp").TextComponent.Text = tostring(math.floor(CardInfo.Hp + PlayerStat.AdditionalMonsterHp))
+		end
+		
+		if CardInfo.Damage == 0 then
+			CardUI:GetChildByName("Damage"):SetEnable(false)
+		else
+			CardUI:GetChildByName("Damage"):SetEnable(true)
+			if CardInfo.Type == "Spawn" then
+				CardUI:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(CardInfo.Damage + PlayerStat.AdditionalMonsterDamage))
+			elseif CardInfo.Type == "Skill" then
+				CardUI:GetChildByName("Damage").TextComponent.Text = tostring(math.floor(CardInfo.Damage + PlayerStat.AdditionalSkillDamage))
+			end
+		end
+	end
+
+	@EventSender("LocalPlayer")
+	handler HandleSelectRandomStatEvent(SelectRandomStatEvent event)
+		-- Parameters
+		local StatType = event.StatType
+		local StatValue = event.StatValue
+		---------------------------------------------------------
+		-- 카드 UI 테이블 정의
+		local cardUIPaths = {
+		    Q = "/ui/PopupGroup/CardPopup/Card_Q",
+		    W = "/ui/PopupGroup/CardPopup/Card_W",
+		    E = "/ui/PopupGroup/CardPopup/Card_E",
+		    R = "/ui/PopupGroup/CardPopup/Card_R"
+		}
+		
+		-- 스탯 업데이트 함수
+		local function UpdateCardStat(cardUI, statName, value)
+		    local statElement = cardUI:GetChildByName(statName)
+		    if statElement and statElement.Enable == true then
+		        local currentStat = tonumber(statElement.TextComponent.Text)
+		        statElement.TextComponent.Text = tostring(math.floor(currentStat + value))
+		    end
+		end
+		
+		-- 카드 타입 판별 함수
+		local function IsSkillCard(cardUI)
+		    local hpElement = cardUI:GetChildByName("Hp")
+		    -- Hp가 꺼져있으면 스킬 카드로 간주
+		    return hpElement == nil or not hpElement.Enable
+		end
+		
+		-- 스탯 타입에 따른 처리
+		for _, path in pairs(cardUIPaths) do
+		    local cardUI = _EntityService:GetEntityByPath(path)
+		    if cardUI then
+				local isSkillCard = IsSkillCard(cardUI)
+		        if StatType == "MonsterHp" and not isSkillCard then
+		            UpdateCardStat(cardUI, "Hp", StatValue)
+		        elseif StatType == "MonsterDamage" and not isSkillCard then
+		            UpdateCardStat(cardUI, "Damage", StatValue)
+				elseif StatType == "SkillDamage" and isSkillCard then
+					UpdateCardStat(cardUI, "Damage", StatValue)
+		        end
+		    end
+		end
+	end
+
+end

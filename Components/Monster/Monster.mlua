@@ -1,0 +1,364 @@
+@Component
+script Monster extends Component
+
+	@Sync
+	property number MaxHp = 100
+
+	@Sync
+	property number Hp = 0
+
+	@Sync
+	property boolean RespawnOn = false
+
+	@Sync
+	@HideFromInspector
+	property boolean IsDead = false
+
+	@Sync
+	property number RespawnDelay = 1
+
+	@Sync
+	property number DestroyDelay = 0.6
+
+	@Sync
+	property boolean IsBoss = false
+
+	@Sync
+	property number SpawnInterval = 20
+
+	@Sync
+	property number TimerID = 0
+
+	@Sync
+	property string MonsterName = ""
+
+	@Sync
+	property string Type = ""
+
+	@Sync
+	property number SpawnCount = 0
+
+	@Sync
+	property string Reward = ""
+
+	@ExecSpace("Server")
+	method void Init(string monsterName, string reward)
+		-- 몬스터의 Hp와 데미지 설정
+		-- TODO
+		-- 몬스터의 Hp, 공격력을 올리거나 원거리 몬스터라면 다른 설정을 더 해줘야 할 것
+		-- 이동 타겟 타워로 설정
+		self.MonsterName = monsterName
+		self.Reward = reward
+		local playerStat = self.Entity.Parent.Parent:GetFirstChildComponentByTypeName("PlayerStat")
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", monsterName)
+		
+		self.MaxHp = tonumber(monsterData:GetItem("Hp"))
+		self.Hp = self.MaxHp
+		-----------------------------------------------------------------------------------------------
+		-- MonsterAttack 설정
+		local monsterAttack = self.Entity.MonsterAttack
+		monsterAttack.Damage = tonumber(monsterData:GetItem("Damage"))
+		monsterAttack.MaxTargetNum = tonumber(monsterData:GetItem("MaxTargetNum"))
+		monsterAttack.AttackInterval = tonumber(monsterData:GetItem("AttackInterval"))
+		monsterAttack.FindTargetRange = tonumber(monsterData:GetItem("AttackRange"))
+		-----------------------------------------------------------------------------------------------
+		self.Entity.MovementComponent.InputSpeed = tonumber(monsterData:GetItem("MoveSpeed"))
+		-----------------------------------------------------------------------------------------------
+		self.Type = monsterData:GetItem("Type")
+		if self.Type == "NormalMonster" or self.Type == "BossMonster" then
+			local tower = self.Entity.Parent.Parent:GetChildByName("Tower")
+			if tower ~= nil then
+				self.Entity.AIChaseComponent:SetTarget(tower)
+			end
+			self.Entity.AIChaseComponent.DetectionRange = 20
+			self.Entity.DamageSkinSettingComponent.DamageSkinId = "02c22d93421b4038b3c413b3e40b57ec"
+		elseif self.Type == "PlayerMonster" then
+			-- PlayerMonster에서는 PlayerStat을 적용
+			self.MaxHp += playerStat.Entity.PlayerStat.AdditionalMonsterHp
+			self.Hp = self.MaxHp
+			monsterAttack.Damage += playerStat.Entity.PlayerStat.AdditionalMonsterDamage
+			self.Entity.MovementComponent.InputSpeed *= (1 + playerStat.Entity.PlayerStat.AdditionalMonsterSpeed)
+			
+			local bossMonster = _EntityService:GetEntityByTag("BossMonster")
+		
+			self.Entity.AIChaseComponent:SetTarget(bossMonster)
+			self.Entity.AIChaseComponent.DetectionRange = 20
+			self.Entity.DamageSkinSettingComponent.DamageSkinId = "3271c3e79bf04ecba9a107d55495970d"
+			
+			-- 부활 가능 몬스터 설정
+			if playerStat.Entity.PlayerData.CanMonsterResurrection and playerStat.Entity.PlayerData.MonsterResurrectionCount < 5 then
+				log(playerStat.Entity.PlayerData.MonsterResurrectionCount)
+				playerStat.Entity.PlayerData.MonsterResurrectionCount += 1
+				self.RespawnOn = true
+			end
+		end
+		-----------------------------------------------------------------------------------------------
+		-- 태그 추가
+		-- Monster, BossMonster, PlayerMonster 3가지 태그 존재
+		-- TODO
+		-- 플레이어가 보스 몬스터도 소환 가능하다면 PlayerBossMonster가 추가 될 가능성 있음
+		self.Entity.TagComponent:AddTag(self.Type)
+		-----------------------------------------------------------------------------------------------
+		-- 보스 추가 설정
+		if monsterData:GetItem("Type") == "BossMonster" then
+			self.IsBoss = true
+			
+			-- 보스 소환 설정
+			local spawnMonsters = _UtilLogic:Split(monsterData:GetItem("SpawnMonsters"), ",")
+			
+			function GetRandomPosition(center, radius, isFacingLeft, minY)
+				-- 랜덤 각도 (전방 180도 제한)
+				local angleRange = math.pi / 4 -- ±45도 범위로 제한
+				local baseAngle = isFacingLeft and math.pi or 0 -- 왼쪽이면 180도(π), 오른쪽이면 0도
+				local angle = baseAngle + (math.random() - 0.5) * 2 * angleRange -- ±45도 범위에서 랜덤
+				math.randomseed(os.time())
+				-- 거리 및 위치 계산
+				local distance = math.random() * radius
+				local xOffset = math.cos(angle) * distance
+				local yOffset = math.sin(angle) * distance
+		
+				-- Y축 위치가 최소값(minY)보다 낮지 않도록 보정
+				local calculatedY = center.y + yOffset
+				if calculatedY < minY then
+					calculatedY = minY
+				end
+		
+				-- 결과 위치 반환
+				return Vector3(center.x + xOffset, calculatedY, center.z)
+			end
+			
+			function SpawnMonsters()
+				-- 몬스터 최대 소환 횟수
+				if self.SpawnCount > tonumber(monsterData:GetItem("SpawnCount")) then
+					log("최대 소환 횟수 : "..monsterData:GetItem("SpawnCount").." 도달")
+					return
+				end
+				self.SpawnCount += 1
+				local bossPosition = self.Entity.TransformComponent.Position
+				local isFacingLeft = self.Entity.TransformComponent.Scale.x > 0
+				for _, monsterName in ipairs(spawnMonsters) do
+					local spawnCount = tonumber(monsterDataSet:FindRow("Name", monsterName):GetItem("SpawnCount"))
+					for i = 1, spawnCount do
+						local spawnPosition = GetRandomPosition(bossPosition, 3, isFacingLeft, self.Entity.TransformComponent.Position.y)
+						local spawnMonster = _SpawnService:SpawnByModelId(monsterDataSet:FindRow("Name", monsterName):GetItem("ModelID"), monsterName, spawnPosition, self.Entity.Parent)
+						spawnMonster.Monster:Init(monsterName, "")
+					end
+				end
+			end
+			
+			self.TimerID = _TimerService:SetTimerRepeat(function()
+				SpawnMonsters()
+			end, self.SpawnInterval)
+			
+			local player = _EntityService:GetEntityByTag("Player")
+			
+			player.Player:BossInfoSetting()
+		end
+		
+		monsterAttack:Init()
+	end
+
+	@ExecSpace("ServerOnly")
+	method void Dead()
+		self.IsDead = true
+		
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		local itemDataSet = _DataService:GetTable("Item")
+		-----------------------------------------------------------------------------
+		-- 보스 추가 설정
+		-- 잡몹 소환 끄기
+		if monsterData:GetItem("Type") == "BossMonster" then
+			_TimerService:ClearTimer(self.TimerID)
+			self:BossMonsterDead()
+			-- 보스 아이템 드랍
+			if self.Reward == "장비" then
+				
+			elseif self.Reward == "능력치" then
+				-- Model_Item_Stat
+				local ModelID_Item_Stat = itemDataSet:FindRow("Name", "스탯"):GetItem("ModelID")
+				_SpawnService:SpawnByModelId(ModelID_Item_Stat, "Stat", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Items"))
+			elseif self.Reward == "스킬" then
+				-- Model_Item_SkillBook
+				local ModelID_Item_SkillBook = itemDataSet:FindRow("Name", "스킬북"):GetItem("ModelID")
+				_SpawnService:SpawnByModelId(ModelID_Item_SkillBook, "SkillBook", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Items"))
+			elseif self.Reward == "몬스터" then
+				-- Model_Item_Momon
+				local ModelID_Item_Momon = itemDataSet:FindRow("Name", "모몽"):GetItem("ModelID")
+				_SpawnService:SpawnByModelId(ModelID_Item_Momon, "Momon", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Items"))
+			elseif self.Reward == "메이플" then
+				-- Model_Item_Maple
+				local ModelID_Item_Maple = itemDataSet:FindRow("Name", "메이플"):GetItem("ModelID")
+				local Maple = _SpawnService:SpawnByModelId(ModelID_Item_Maple, "Maple", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Items"))
+				local player = _EntityService:GetEntityByTag("Player")
+				local randMaple = _UtilLogic:RandomIntegerRange(15, 20) * player.GameSetting.CurStageNum
+				Maple.Item_Maple:Init(randMaple)
+			elseif self.Reward == "메소" then
+				local dropMesoRange = _UtilLogic:Split(monsterData:GetItem("DropMeso"), ",")
+				local dropMeso = _UtilLogic:RandomIntegerRange(tonumber(dropMesoRange[1]), tonumber(dropMesoRange[2]))
+				dropMeso *= 5
+				self:DropMeso(dropMeso)
+			end
+		end
+		-----------------------------------------------------------------------------
+		-- 상태 전환
+		local stateComponent = self.Entity.StateComponent
+		if stateComponent then
+			stateComponent:ChangeState("DEAD")
+		end
+		-----------------------------------------------------------------------------
+		-- 처치 적 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:KillEnemyCheck(monsterData:GetItem("Type"))
+			
+			-- 메소 드랍
+			local dropMesoRange = _UtilLogic:Split(monsterData:GetItem("DropMeso"), ",")
+			local dropMeso = _UtilLogic:RandomIntegerRange(tonumber(dropMesoRange[1]), tonumber(dropMesoRange[2]))
+		
+			self:DropMeso(dropMeso)
+		end
+		-----------------------------------------------------------------------------
+		-- 몬스터 파괴
+		local delayHide = function()
+			self.Entity:SetVisible(false)
+			self.Entity:SetEnable(false)
+			
+			if self.RespawnOn == false then
+				self.Entity:Destroy()
+			end
+		end
+		
+		_TimerService:SetTimerOnce(delayHide, self.DestroyDelay)
+	end
+
+	@ExecSpace("ServerOnly")
+	method void Respawn()
+		local player = _EntityService:GetEntityByTag("Player")
+		self.Hp = self.MaxHp * player.PlayerData.MonsterResurrectionHpRate
+		self.Entity.TransformComponent.Position = player.TransformComponent.Position
+		
+		self.IsDead = false
+		self.RespawnOn = false
+		self.Entity:SetVisible(true)
+		self.Entity:SetEnable(true)
+		
+		local stateComponent = self.Entity.StateComponent
+		if stateComponent then
+			stateComponent:ChangeState("IDLE")
+		end
+	end
+
+	@ExecSpace("Client")
+	method void BossMonsterDead()
+		_UserService.LocalPlayer.GameSetting:StageClear()
+	end
+
+	@ExecSpace("Client")
+	method void KillEnemyCheck(string type)
+		_UserService.LocalPlayer.GameSetting:KillEnemyCheck()
+		_UserService.LocalPlayer.PlayerData:ApplyKillEnemyPassiveSkill(type, self.Entity)
+	end
+
+	@ExecSpace("Client")
+	method void GiveDamageCheck(number amount)
+		_UserService.LocalPlayer.GameSetting:GiveDamageCheck(amount)
+	end
+
+	@ExecSpace("Client")
+	method void GetDamageCheck(number amount)
+		_UserService.LocalPlayer.GameSetting:GetDamageCheck(amount)
+	end
+
+	@ExecSpace("Server")
+	method void ApplyDamage(Entity attacker, integer damage, boolean isCritical, string attackInfo, integer hitCount)
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		-------------------------------------------------------
+		-- 데미지 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:GiveDamageCheck(damage)
+		else
+			self:GetDamageCheck(damage)
+		end
+		-------------------------------------------------------
+		local originalHp = self.Hp
+		self.Hp = self.Hp - damage
+		_DamageSkinService:Play(self.Entity, _EntityService:GetEntity(attackInfo).DamageSkinSettingComponent.DamageSkinId.DataId, 0.05, {damage}, DamageSkinTweenType.Default, {isCritical})
+		
+		if self.Hp > 0 or originalHp <= 0 then
+			return
+		end
+		
+		self:Dead()
+		local timerFunc = function() self:Respawn() end
+		
+		if self.RespawnOn then
+			_TimerService:SetTimerOnce(timerFunc, self.RespawnDelay)
+		end
+	end
+
+	@ExecSpace("ServerOnly")
+	method void DropMeso(integer amount)
+		-- 메소 드랍
+		local itemDataSet = _DataService:GetTable("Item")
+		
+		-- TOOD
+		-- 앞으로의 메소량에 따라 적절히 분배
+		-- 프로토 타입에는 메소 없음
+		-- Model을 다 따로 두지않고 RUID만 따로 둬도 될듯
+		local modelID = itemDataSet:FindRow("Name", "동메소"):GetItem("ModelID")
+		local meso = _SpawnService:SpawnByModelId(modelID, "Meso", self.Entity.TransformComponent.Position, self.Entity.Parent.Parent:GetChildByName("Items"))
+		
+		if amount < 10 then
+			meso.SpriteRendererComponent.SpriteRUID = itemDataSet:FindRow("Name", "동메소"):GetItem("RUID")
+		elseif amount < 20 then
+			meso.SpriteRendererComponent.SpriteRUID = itemDataSet:FindRow("Name", "은메소"):GetItem("RUID")
+		elseif amount < 30 then
+			meso.SpriteRendererComponent.SpriteRUID = itemDataSet:FindRow("Name", "금메소"):GetItem("RUID")
+		elseif amount < 50 then
+			meso.SpriteRendererComponent.SpriteRUID = itemDataSet:FindRow("Name", "메소다발"):GetItem("RUID")
+		elseif amount < 100 then
+			meso.SpriteRendererComponent.SpriteRUID = itemDataSet:FindRow("Name", "메소주머니"):GetItem("RUID")
+		end
+		
+		meso.Item_Meso:Init(amount)
+	end
+
+	@ExecSpace("ServerOnly")
+	@EventSender("Self")
+	handler HandleHitEvent(HitEvent event)
+		-- Parameters
+		-- local AttackCenter = event.AttackCenter
+		-- local AttackerEntity = event.AttackerEntity
+		-- local Damages = event.Damages
+		-- local Extra = event.Extra
+		-- local IsCritical = event.IsCritical
+		local TotalDamage = event.TotalDamage
+		-------------------------------------------------------
+		local monsterDataSet = _DataService:GetTable("Monster")
+		local monsterData = monsterDataSet:FindRow("Name", self.MonsterName)
+		-------------------------------------------------------
+		-- 데미지 체크
+		if monsterData:GetItem("Type") == "BossMonster" or monsterData:GetItem("Type") == "NormalMonster" then
+			self:GiveDamageCheck(TotalDamage)
+		else
+			self:GetDamageCheck(TotalDamage)
+		end
+		-------------------------------------------------------
+		local originalHp = self.Hp
+		self.Hp = self.Hp - TotalDamage
+		
+		if self.Hp > 0 or originalHp <= 0 then
+			return
+		end
+		
+		self:Dead()
+		local timerFunc = function() self:Respawn() end
+		
+		if self.RespawnOn then
+			_TimerService:SetTimerOnce(timerFunc, self.RespawnDelay)
+		end
+	end
+
+end

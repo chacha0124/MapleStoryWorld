@@ -1,0 +1,29 @@
+@State
+script Skill extends StateType
+
+	property boolean ExitFlag = false
+
+	property number TimerId = 0
+
+	method void OnEnter()
+		self.ExitFlag = false
+		self.TimerId = _TimerService:SetTimerOnce(function() self.ExitFlag = true end, 1.1)
+		
+		self.ParentComponent.Entity.AIChaseComponent.Enable = false
+		self.ParentComponent.Entity.MovementComponent.Enable = false
+		self.ParentComponent.Entity.RigidbodyComponent.Enable = false
+		self.ParentComponent.Entity.SpriteRendererComponent.SpriteRUID = self.ParentComponent.Entity.StateAnimationComponent.ActionSheet["skill"]
+	end
+
+	method boolean OnConditionCheck(string nextStateName)
+		return self.ExitFlag
+	end
+
+	method void OnExit()
+		self.ParentComponent.Entity.AIChaseComponent.Enable = true
+		self.ParentComponent.Entity.MovementComponent.Enable = true
+		self.ParentComponent.Entity.RigidbodyComponent.Enable = true
+		_TimerService:ClearTimer(self.TimerId)
+	end
+
+end
